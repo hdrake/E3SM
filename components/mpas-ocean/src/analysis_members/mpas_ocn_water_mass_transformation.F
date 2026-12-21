@@ -53,6 +53,7 @@ module ocn_water_mass_transformation
    use ocn_equation_of_state_linear
    use ocn_equation_of_state_jm
    use ocn_equation_of_state_wright
+!$ use omp_lib
 
    implicit none
    private
@@ -460,11 +461,12 @@ contains
 
       real (kind=RKIND), dimension(:,:), allocatable :: sigma2, dRhodT, dRhodS
       real (kind=RKIND), dimension(:), allocatable :: local
+      real (kind=RKIND), dimension(:,:), allocatable :: perThread
       real (kind=RKIND), dimension(nVertLevels) :: mass, source, frazil
       real (kind=RKIND), dimension(nProcesses,nVertLevels) :: qT, qS, q2
       real (kind=RKIND) :: invH
       logical :: frazilOn
-      integer :: iCell, k, kMin, kMax, nBuffer, nProc
+      integer :: iCell, k, kMin, kMax, nBuffer, nProc, nThreads, iThread
 
       nBuffer = bufferStart(nClasses+1) - 1
       nProc = 0
@@ -510,12 +512,18 @@ contains
          call compute_sigma2(activeTracers, indexT, indexS, sigma2, dRhodT, dRhodS)
       end if
 
-      allocate(local(nBuffer))
-      local(:) = 0.0_RKIND
+      ! One buffer per thread, added in thread order afterwards: with a static
+      ! schedule the result does not change from run to run (but does with
+      ! the number of threads).
+      nThreads = 1
+      !$ nThreads = omp_get_max_threads()
+      allocate(local(nBuffer), perThread(nBuffer, 0:nThreads-1))
+      perThread(:,:) = 0.0_RKIND
 
-      !$omp parallel
-      ! static: the partial sums of each thread do not depend on OMP_SCHEDULE
-      !$omp do schedule(static) reduction(+:local) &
+      !$omp parallel private(iThread)
+      iThread = 0
+      !$ iThread = omp_get_thread_num()
+      !$omp do schedule(static) &
       !$omp    private(k, kMin, kMax, mass, source, frazil, qT, qS, q2, invH)
       do iCell = 1, nCellsOwned
          kMin = minLevelCell(iCell)
@@ -586,10 +594,10 @@ contains
 
          if (classOn(iTemp)) &
             call bin_column(kMin, kMax, activeTracers(indexT,:,iCell), restingThickness(:,iCell), mass, source, &
-                            nProc, qT, nBins(iTemp), edgesT, local(bufferStart(iTemp)))
+                            nProc, qT, nBins(iTemp), edgesT, perThread(bufferStart(iTemp),iThread))
          if (classOn(iSalt)) &
             call bin_column(kMin, kMax, activeTracers(indexS,:,iCell), restingThickness(:,iCell), mass, source, &
-                            nProc, qS, nBins(iSalt), edgesS, local(bufferStart(iSalt)))
+                            nProc, qS, nBins(iSalt), edgesS, perThread(bufferStart(iSalt),iThread))
          if (classOn(iSigma2)) then
             if (withTendencies) then
                do k = kMin, kMax
@@ -597,12 +605,17 @@ contains
                end do
             end if
             call bin_column(kMin, kMax, sigma2(:,iCell), restingThickness(:,iCell), mass, source, &
-                            nProc, q2, nBins(iSigma2), edges2, local(bufferStart(iSigma2)))
+                            nProc, q2, nBins(iSigma2), edges2, perThread(bufferStart(iSigma2),iThread))
          end if
       end do
       !$omp end do
       !$omp end parallel
 
+      local(:) = perThread(:,0)
+      do iThread = 1, nThreads - 1
+         local(:) = local(:) + perThread(:,iThread)
+      end do
+      deallocate(perThread)
       call mpas_dmpar_sum_real_array(domain % dminfo, nBuffer, local, step)
 
       deallocate(local)

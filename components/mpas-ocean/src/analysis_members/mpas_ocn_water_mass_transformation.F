@@ -139,6 +139,8 @@ contains
 
       type (mpas_pool_type), pointer :: amPool
       real (kind=RKIND), dimension(:), pointer :: edges
+      real (kind=RKIND), pointer :: seconds
+      logical :: restarted
       integer :: iClass
 
       err = 0
@@ -162,13 +164,21 @@ contains
          call stop_run('no exponential decay, ideal age or TTD forcing of active tracers')
       if (config_use_tidal_forcing) &
          call stop_run('config_use_tidal_forcing = .false., because it changes layer thickness directly')
+      ! remapping changes h and tracers after the budget terms are normalized
+      if (trim(config_vert_advection_method) /= 'flux-form') &
+         call stop_run("config_vert_advection_method = 'flux-form'")
 
-      ! the others do not fill the tracer budgets
+      ! The only integrators tested.  'split_implicit' also fills the budget
+      ! terms; RK4 and the local time-stepping schemes do not.
       select case (trim(config_time_integrator))
       case ('split_explicit', 'split_explicit_ab2')
       case default
          call stop_run("config_time_integrator = 'split_explicit' or 'split_explicit_ab2'")
       end select
+
+      if (.not. MPAS_stream_mgr_stream_exists(domain % streamManager, &
+                                              config_AM_waterMassTransformation_output_stream)) &
+         call stop_run('an existing output stream, not '//trim(config_AM_waterMassTransformation_output_stream))
 
       select case (trim(config_AM_waterMassTransformation_binning))
       case ('plm')
@@ -200,18 +210,27 @@ contains
       end do
 
       call mpas_pool_get_subpool(domain % blocklist % structs, 'waterMassTransformationAM', amPool)
+
+      ! The restart stream is read before this.  wmtIntervalSeconds is
+      ! negative unless a restart of this member was read.
+      call mpas_pool_get_array(amPool, 'wmtIntervalSeconds', seconds)
+      restarted = seconds >= 0.0_RKIND
+      if (config_do_restart .and. .not. restarted) &
+         call mpas_log_write('Analysis member waterMassTransformation: no restart of this member ' // &
+                             'was read; its budgets start at the first time step.', MPAS_LOG_WARN)
+
       call mpas_pool_get_array(amPool, 'wmtTemperatureEdges', edges)
-      call set_edges(domain % dminfo, className(iTemp), &
+      call set_edges(domain % dminfo, className(iTemp), restarted, &
                      config_AM_waterMassTransformation_edges_file_Temperature, &
                      config_AM_waterMassTransformation_minTemperature, &
                      config_AM_waterMassTransformation_maxTemperature, edges)
       call mpas_pool_get_array(amPool, 'wmtSalinityEdges', edges)
-      call set_edges(domain % dminfo, className(iSalt), &
+      call set_edges(domain % dminfo, className(iSalt), restarted, &
                      config_AM_waterMassTransformation_edges_file_Salinity, &
                      config_AM_waterMassTransformation_minSalinity, &
                      config_AM_waterMassTransformation_maxSalinity, edges)
       call mpas_pool_get_array(amPool, 'wmtSigma2Edges', edges)
-      call set_edges(domain % dminfo, className(iSigma2), &
+      call set_edges(domain % dminfo, className(iSigma2), restarted, &
                      config_AM_waterMassTransformation_edges_file_Sigma2, &
                      config_AM_waterMassTransformation_minSigma2, &
                      config_AM_waterMassTransformation_maxSigma2, edges)
@@ -309,12 +328,14 @@ contains
       call mpas_pool_get_array(amPool, 'wmtIntervalSeconds', seconds)
 
       timeStep = mpas_get_clock_timestep(domain % clock, err)
+      if (err /= 0) return
       call mpas_get_timeInterval(timeStep, dt=dt)
       seconds = seconds + dt
 
       outputDue = mpas_stream_mgr_ringing_alarms(domain % streamManager, &
                      streamID=config_AM_waterMassTransformation_output_stream, &
                      direction=MPAS_STREAM_OUTPUT, ierr=err)
+      if (err /= 0) return
 
       allocate(step(bufferStart(nClasses+1) - 1))
       call bin_step(domain, timeLevel, .true., step)
@@ -493,7 +514,8 @@ contains
       local(:) = 0.0_RKIND
 
       !$omp parallel
-      !$omp do schedule(runtime) reduction(+:local) &
+      ! static: the partial sums of each thread do not depend on OMP_SCHEDULE
+      !$omp do schedule(static) reduction(+:local) &
       !$omp    private(k, kMin, kMax, mass, source, frazil, qT, qS, q2, invH)
       do iCell = 1, nCellsOwned
          kMin = minLevelCell(iCell)
@@ -532,8 +554,12 @@ contains
                qS(pVertMix,k)   = activeTracerVertMixTendency(indexS,k,iCell)
                qT(pUndiluted,k) = activeTracerSurfaceFluxTendency(indexT,k,iCell)
                qS(pUndiluted,k) = activeTracerSurfaceFluxTendency(indexS,k,iCell)
-               ! Budget tendencies are of thickness times tracer.  Added water
-               ! arriving with another tracer value also dilutes the layer.
+               ! Budget tendencies are of thickness times tracer, per unit of
+               ! end-of-step thickness.  Added water also dilutes the layer.
+               ! The end-of-step tracer is used here and in the mass source, so
+               ! that the two add up to the tendency exactly in any sum over
+               ! bins (heat and salt are conserved to round-off); per bin this
+               ! leaves an error of order dt in the remainder.
                qT(pSurface,k)   = qT(pUndiluted,k) - activeTracers(indexT,k,iCell) * source(k) * invH
                qS(pSurface,k)   = qS(pUndiluted,k) - activeTracers(indexS,k,iCell) * source(k) * invH
                qT(pShortWave,k) = temperatureShortWaveTendency(k,iCell)
@@ -801,8 +827,9 @@ contains
       allocate(zRef(nVertLevels,nCellsOwned), surfaceValue(size(activeTracers,1),nCellsOwned))
       surfaceValue(:,:) = 0.0_RKIND ! used only for surface displacement
 
-      ! Range in which the routines use T and S, as in their modules: outside it
-      ! they use the nearest bound, so density does not change there.
+      ! Range in which the routines use T and S: outside it they use the
+      ! nearest bound, so density does not change there.  Copies of the private
+      ! ocnEqStateTmin/Tmax/Smin/Smax of each EOS module; keep them in step.
       tMin = -huge(1.0_RKIND)
       tMax =  huge(1.0_RKIND)
       sMin = -huge(1.0_RKIND)
@@ -812,7 +839,8 @@ contains
          call ocn_equation_of_state_linear_density(nVertLevels, nCellsOwned, 0, 'relative', &
                   indexT, indexS, activeTracers, sigma2, err, dRhodT, dRhodS, surfaceValue)
       case ('jm')
-         ! invert the pressure formula of compute_jm_pressure
+         ! Invert the pressure formula of ocn_equation_of_state_jm_density
+         ! (mpas_ocn_equation_of_state_jm.F); keep these coefficients in step.
          depth = 10.0_RKIND * sigma2PressureBar
          do i = 1, 20
             pressure = 0.059808_RKIND * (exp(-0.025_RKIND*depth) - 1.0_RKIND) &
@@ -875,17 +903,20 @@ contains
 !
 !-----------------------------------------------------------------------
 
-   subroutine set_edges(dminfo, name, fileName, low, high, edges)!{{{
+   subroutine set_edges(dminfo, name, restarted, fileName, low, high, edges)!{{{
 
       type (dm_info), intent(in) :: dminfo
       character (len=*), intent(in) :: name, fileName
+      logical, intent(in) :: restarted   !< Input: edges hold those read from a restart
       real (kind=RKIND), intent(in) :: low, high
-      real (kind=RKIND), dimension(:), intent(out) :: edges
+      real (kind=RKIND), dimension(:), intent(inout) :: edges
 
-      real (kind=RKIND), dimension(:), allocatable :: values
+      real (kind=RKIND), dimension(:), allocatable :: values, previous
       integer :: i, n, fileUnit, status
 
       n = size(edges)
+      allocate(previous(n))
+      previous(:) = edges(:)
       if (trim(fileName) == 'none' .or. len_trim(fileName) == 0) then
          do i = 1, n
             edges(i) = low + (high - low) * real(i-1, RKIND) / real(n-1, RKIND)
@@ -920,6 +951,11 @@ contains
       do i = 2, n
          if (edges(i) <= edges(i-1)) call stop_run('increasing '//trim(name)//' bin edges')
       end do
+
+      ! sums from a restart are only valid with the same bins
+      if (restarted .and. any(edges(:) /= previous(:))) &
+         call stop_run('the '//trim(name)//' bin edges of its restart file')
+      deallocate(previous)
 
    end subroutine set_edges!}}}
 

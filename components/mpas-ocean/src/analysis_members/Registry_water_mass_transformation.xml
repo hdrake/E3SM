@@ -130,8 +130,8 @@
 		<var name="wmtNewInterval" type="integer" dimensions="" default_value="1"
 			description="1 if the next time step starts a new averaging interval, otherwise 0"
 		/>
-		<var name="wmtIntervalSeconds" type="real" dimensions="Time" units="s"
-			description="Time accumulated so far in the averaging interval. In output, its length."
+		<var name="wmtIntervalSeconds" type="real" dimensions="Time" units="s" default_value="-1.0"
+			description="Time accumulated so far in the averaging interval. In output, its length. Negative until a first interval starts or a restart is read."
 		/>
 		<var name="wmtTemperatureEdges" type="real" dimensions="nWmtTemperatureBinsP1" units="C"
 			description="Edges of the Temperature bins. The first and last bins of the terms are the open-ended ones below and above these edges."
@@ -334,6 +334,9 @@
 				immutable="true">
 			<var name="wmtNewInterval"/>
 			<var name="wmtIntervalSeconds"/>
+			<var name="wmtTemperatureEdges"/>
+			<var name="wmtSalinityEdges"/>
+			<var name="wmtSigma2Edges"/>
 			<var name="wmtTemperatureSums"/>
 			<var name="wmtTemperatureCensusStart"/>
 			<var name="wmtSalinitySums"/>

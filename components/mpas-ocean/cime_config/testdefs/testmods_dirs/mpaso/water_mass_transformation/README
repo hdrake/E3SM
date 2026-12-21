@@ -1,0 +1,7 @@
+This testdef turns on the water mass transformation analysis member
+(config_AM_waterMassTransformation_enable = .true.) with the active tracer
+budgets it needs, and coarse bins, and includes its output in the test
+comparisons. Intended for ERS and SMS_D tests, for example
+    ERS_Ld5.T62_oQU240.GMPAS-NYF.<machine>.mpaso-water_mass_transformation
+Its output is not reproducible across PE layouts or thread counts (plain MPI
+and OpenMP sums), so do not use it with PEM or PET.

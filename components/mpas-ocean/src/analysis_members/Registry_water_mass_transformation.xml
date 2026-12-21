@@ -1,0 +1,344 @@
+	<dims>
+		<dim name="nWmtTemperatureBins" definition="namelist:config_AM_waterMassTransformation_nTemperatureBins"
+			description="Number of finite Temperature bins of the waterMassTransformation analysis member."
+		/>
+		<dim name="nWmtTemperatureBinsP1" definition="nWmtTemperatureBins+1"
+			description="Number of Temperature bin edges."
+		/>
+		<dim name="nWmtTemperatureBinsP2" definition="nWmtTemperatureBins+2"
+			description="Number of Temperature bins, including one open-ended bin at each end."
+		/>
+		<dim name="nWmtSalinityBins" definition="namelist:config_AM_waterMassTransformation_nSalinityBins"
+			description="Number of finite Salinity bins of the waterMassTransformation analysis member."
+		/>
+		<dim name="nWmtSalinityBinsP1" definition="nWmtSalinityBins+1"
+			description="Number of Salinity bin edges."
+		/>
+		<dim name="nWmtSalinityBinsP2" definition="nWmtSalinityBins+2"
+			description="Number of Salinity bins, including one open-ended bin at each end."
+		/>
+		<dim name="nWmtSigma2Bins" definition="namelist:config_AM_waterMassTransformation_nSigma2Bins"
+			description="Number of finite Sigma2 bins of the waterMassTransformation analysis member."
+		/>
+		<dim name="nWmtSigma2BinsP1" definition="nWmtSigma2Bins+1"
+			description="Number of Sigma2 bin edges."
+		/>
+		<dim name="nWmtSigma2BinsP2" definition="nWmtSigma2Bins+2"
+			description="Number of Sigma2 bins, including one open-ended bin at each end."
+		/>
+		<dim name="nWmtRegions" definition="1"
+			description="Number of regions of the waterMassTransformation analysis member. Only the global ocean for now."
+		/>
+		<dim name="nWmtSums" definition="13"
+			description="Number of binned sums accumulated by the waterMassTransformation analysis member."
+		/>
+	</dims>
+	<nml_record name="AM_waterMassTransformation" mode="forward">
+		<nml_option name="config_AM_waterMassTransformation_enable" type="logical" default_value=".false."
+			description="If true, ocean analysis member waterMassTransformation is called."
+			possible_values=".true. or .false."
+		/>
+		<nml_option name="config_AM_waterMassTransformation_compute_interval" type="character" default_value="dt"
+			description="Timestamp determining how often analysis member computation should be performed. The budget needs every time step."
+			possible_values="'dt'"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_output_stream" type="character" default_value="waterMassTransformationOutput"
+			description="Name of the stream that the waterMassTransformation analysis member should be tied to. Terms are means over its output interval."
+			possible_values="Any existing stream name"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_restart_stream" type="character" default_value="waterMassTransformationRestart"
+			description="Name of the restart stream the analysis member will use to initialize itself if restart is enabled."
+			possible_values="A restart stream with the state of the waterMassTransformation analysis member."
+		/>
+		<nml_option name="config_AM_waterMassTransformation_compute_on_startup" type="logical" default_value=".false."
+			description="Logical flag determining if an analysis member computation occurs on start-up. Not supported."
+			possible_values=".false."
+		/>
+		<nml_option name="config_AM_waterMassTransformation_write_on_startup" type="logical" default_value=".false."
+			description="Logical flag determining if an analysis member write occurs on start-up. Not supported."
+			possible_values=".false."
+		/>
+		<nml_option name="config_AM_waterMassTransformation_binning" type="character" default_value="plm"
+			description="How layers are divided among bins. plm: the tracer and its tendencies vary linearly inside each layer. layer_mean: each layer goes entirely to the bin of its mean value."
+			possible_values="'plm' or 'layer_mean'"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_temperature" type="logical" default_value=".true."
+			description="If true, compute the budget in temperature classes."
+			possible_values=".true. or .false."
+		/>
+		<nml_option name="config_AM_waterMassTransformation_salinity" type="logical" default_value=".true."
+			description="If true, compute the budget in salinity classes."
+			possible_values=".true. or .false."
+		/>
+		<nml_option name="config_AM_waterMassTransformation_sigma2" type="logical" default_value=".true."
+			description="If true, compute the budget in classes of potential density referenced to 2000 dbar."
+			possible_values=".true. or .false."
+		/>
+		<nml_option name="config_AM_waterMassTransformation_nTemperatureBins" type="integer" default_value="152"
+			description="Number of Temperature bins. One open-ended bin is added at each end."
+			possible_values="Any positive integer"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_minTemperature" type="real" default_value="-3.0" units="C"
+			description="Lower edge of the first Temperature bin."
+			possible_values="any real number smaller than config_AM_waterMassTransformation_maxTemperature"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_maxTemperature" type="real" default_value="35.0" units="C"
+			description="Upper edge of the last Temperature bin."
+			possible_values="any real number greater than config_AM_waterMassTransformation_minTemperature"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_edges_file_Temperature" type="character" default_value="none"
+			description="Text file with the nTemperatureBins+1 Temperature bin edges, increasing, separated by spaces or new lines. If given, minTemperature and maxTemperature are ignored."
+			possible_values="'none' or path to a file"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_nSalinityBins" type="integer" default_value="210"
+			description="Number of Salinity bins. One open-ended bin is added at each end."
+			possible_values="Any positive integer"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_minSalinity" type="real" default_value="0.0" units="1.e-3"
+			description="Lower edge of the first Salinity bin."
+			possible_values="any real number smaller than config_AM_waterMassTransformation_maxSalinity"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_maxSalinity" type="real" default_value="42.0" units="1.e-3"
+			description="Upper edge of the last Salinity bin."
+			possible_values="any real number greater than config_AM_waterMassTransformation_minSalinity"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_edges_file_Salinity" type="character" default_value="none"
+			description="Text file with the nSalinityBins+1 Salinity bin edges, increasing, separated by spaces or new lines. If given, minSalinity and maxSalinity are ignored."
+			possible_values="'none' or path to a file"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_nSigma2Bins" type="integer" default_value="200"
+			description="Number of Sigma2 bins. One open-ended bin is added at each end."
+			possible_values="Any positive integer"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_minSigma2" type="real" default_value="0.0" units="kg m^-3"
+			description="Lower edge of the first Sigma2 bin."
+			possible_values="any real number smaller than config_AM_waterMassTransformation_maxSigma2"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_maxSigma2" type="real" default_value="40.0" units="kg m^-3"
+			description="Upper edge of the last Sigma2 bin."
+			possible_values="any real number greater than config_AM_waterMassTransformation_minSigma2"
+		/>
+		<nml_option name="config_AM_waterMassTransformation_edges_file_Sigma2" type="character" default_value="none"
+			description="Text file with the nSigma2Bins+1 Sigma2 bin edges, increasing, separated by spaces or new lines. If given, minSigma2 and maxSigma2 are ignored."
+			possible_values="'none' or path to a file"
+		/>
+	</nml_record>
+	<packages>
+		<package name="waterMassTransformationAMPKG" description="This package includes variables required for the waterMassTransformation analysis member."/>
+	</packages>
+	<var_struct name="waterMassTransformationAM" time_levs="1" packages="waterMassTransformationAMPKG">
+		<var name="wmtNewInterval" type="integer" dimensions="" default_value="1"
+			description="1 if the next time step starts a new averaging interval, otherwise 0"
+		/>
+		<var name="wmtIntervalSeconds" type="real" dimensions="Time" units="s"
+			description="Time accumulated so far in the averaging interval. In output, its length."
+		/>
+		<var name="wmtTemperatureEdges" type="real" dimensions="nWmtTemperatureBinsP1" units="C"
+			description="Edges of the Temperature bins. The first and last bins of the terms are the open-ended ones below and above these edges."
+		/>
+		<var_array name="wmtTemperatureTerms" type="real" dimensions="nWmtTemperatureBinsP2 nWmtRegions Time">
+			<var name="wmtTemperatureHorAdvection" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: horizontal advection. Not a transformation: rate of change of thickness times tracer. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtTemperatureVertAdvection" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: vertical advection. Not a transformation: rate of change of thickness times tracer. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtTemperatureHorMix" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: horizontal mixing. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtTemperatureVertMix" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: vertical mixing. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtTemperatureNonLocal" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: non-local KPP flux. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtTemperatureSurfaceFlux" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: surface fluxes, including dilution by the water they add. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtTemperatureSurfaceFluxUndiluted" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: surface fluxes, without dilution. Not part of the budget. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtTemperatureShortWave" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: penetrating shortwave radiation. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtTemperatureFrazil" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: frazil formation, including dilution. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtTemperatureMassSource" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: water added by surface fluxes and frazil, at the tracer value of the layer it enters. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtTemperatureCensus" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: rate of change of the census over the interval. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtTemperatureRemainder" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: census minus mass source and all processes except advection: numerical mixing and time step error. Divide by the bin width for a transformation in kg s^-1."
+			/>
+		</var_array>
+		<var name="wmtTemperatureMass" type="real" dimensions="nWmtTemperatureBinsP2 nWmtRegions Time" units="kg"
+			description="Temperature classes: mean mass in each bin over the interval"
+		/>
+		<var name="wmtTemperatureCensusStart" type="real" dimensions="nWmtTemperatureBinsP2 nWmtRegions Time" units="kg C"
+			description="Temperature classes: census at the start of the interval: mass times the tracer value limited to the bin, relative to its lower edge (upper edge for the first bin)"
+		/>
+		<var name="wmtTemperatureCensusEnd" type="real" dimensions="nWmtTemperatureBinsP2 nWmtRegions Time" units="kg C"
+			description="Temperature classes: as CensusStart, at the end of the interval"
+		/>
+		<var name="wmtTemperatureSums" type="real" dimensions="nWmtSums nWmtTemperatureBinsP2 nWmtRegions Time" units="various"
+			description="Temperature classes: binned mass, mass times tracer, mass source, mass source times tracer and process tendencies, integrated in time over the interval so far"
+		/>
+		<var name="wmtSalinityEdges" type="real" dimensions="nWmtSalinityBinsP1" units="1.e-3"
+			description="Edges of the Salinity bins. The first and last bins of the terms are the open-ended ones below and above these edges."
+		/>
+		<var_array name="wmtSalinityTerms" type="real" dimensions="nWmtSalinityBinsP2 nWmtRegions Time">
+			<var name="wmtSalinityHorAdvection" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: horizontal advection. Not a transformation: rate of change of thickness times tracer. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSalinityVertAdvection" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: vertical advection. Not a transformation: rate of change of thickness times tracer. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSalinityHorMix" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: horizontal mixing. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSalinityVertMix" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: vertical mixing. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSalinityNonLocal" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: non-local KPP flux. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSalinitySurfaceFlux" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: surface fluxes, including dilution by the water they add. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSalinitySurfaceFluxUndiluted" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: surface fluxes, without dilution. Not part of the budget. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSalinityShortWave" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: penetrating shortwave radiation. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSalinityFrazil" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: frazil formation, including dilution. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSalinityMassSource" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: water added by surface fluxes and frazil, at the tracer value of the layer it enters. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSalinityCensus" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: rate of change of the census over the interval. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSalinityRemainder" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: census minus mass source and all processes except advection: numerical mixing and time step error. Divide by the bin width for a transformation in kg s^-1."
+			/>
+		</var_array>
+		<var name="wmtSalinityMass" type="real" dimensions="nWmtSalinityBinsP2 nWmtRegions Time" units="kg"
+			description="Salinity classes: mean mass in each bin over the interval"
+		/>
+		<var name="wmtSalinityCensusStart" type="real" dimensions="nWmtSalinityBinsP2 nWmtRegions Time" units="kg 1.e-3"
+			description="Salinity classes: census at the start of the interval: mass times the tracer value limited to the bin, relative to its lower edge (upper edge for the first bin)"
+		/>
+		<var name="wmtSalinityCensusEnd" type="real" dimensions="nWmtSalinityBinsP2 nWmtRegions Time" units="kg 1.e-3"
+			description="Salinity classes: as CensusStart, at the end of the interval"
+		/>
+		<var name="wmtSalinitySums" type="real" dimensions="nWmtSums nWmtSalinityBinsP2 nWmtRegions Time" units="various"
+			description="Salinity classes: binned mass, mass times tracer, mass source, mass source times tracer and process tendencies, integrated in time over the interval so far"
+		/>
+		<var name="wmtSigma2Edges" type="real" dimensions="nWmtSigma2BinsP1" units="kg m^-3"
+			description="Edges of the Sigma2 bins. The first and last bins of the terms are the open-ended ones below and above these edges."
+		/>
+		<var_array name="wmtSigma2Terms" type="real" dimensions="nWmtSigma2BinsP2 nWmtRegions Time">
+			<var name="wmtSigma2HorAdvection" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: horizontal advection. Not a transformation: rate of change of thickness times tracer. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2VertAdvection" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: vertical advection. Not a transformation: rate of change of thickness times tracer. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2HorMix" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: horizontal mixing. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2VertMix" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: vertical mixing. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2NonLocal" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: non-local KPP flux. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2SurfaceFlux" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: surface fluxes, including dilution by the water they add. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2SurfaceFluxUndiluted" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: surface fluxes, without dilution. Not part of the budget. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2ShortWave" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: penetrating shortwave radiation. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2Frazil" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: frazil formation, including dilution. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2MassSource" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: water added by surface fluxes and frazil, at the tracer value of the layer it enters. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2Census" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: rate of change of the census over the interval. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2Remainder" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: census minus mass source and all processes except advection: numerical mixing and time step error. Divide by the bin width for a transformation in kg s^-1."
+			/>
+		</var_array>
+		<var name="wmtSigma2Mass" type="real" dimensions="nWmtSigma2BinsP2 nWmtRegions Time" units="kg"
+			description="Sigma2 classes: mean mass in each bin over the interval"
+		/>
+		<var name="wmtSigma2CensusStart" type="real" dimensions="nWmtSigma2BinsP2 nWmtRegions Time" units="kg kg m^-3"
+			description="Sigma2 classes: census at the start of the interval: mass times the tracer value limited to the bin, relative to its lower edge (upper edge for the first bin)"
+		/>
+		<var name="wmtSigma2CensusEnd" type="real" dimensions="nWmtSigma2BinsP2 nWmtRegions Time" units="kg kg m^-3"
+			description="Sigma2 classes: as CensusStart, at the end of the interval"
+		/>
+		<var name="wmtSigma2Sums" type="real" dimensions="nWmtSums nWmtSigma2BinsP2 nWmtRegions Time" units="various"
+			description="Sigma2 classes: binned mass, mass times tracer, mass source, mass source times tracer and process tendencies, integrated in time over the interval so far"
+		/>
+	</var_struct>
+	<streams>
+		<stream name="waterMassTransformationOutput" type="output"
+				mode="forward"
+				filename_template="analysis_members/waterMassTransformation.$Y-$M-$D_$h.$m.$s.nc"
+				filename_interval="01-00-00_00:00:00"
+				output_interval="00-00-01_00:00:00"
+				reference_time="0001-01-01_00:00:00"
+				packages="waterMassTransformationAMPKG"
+				clobber_mode="truncate"
+				runtime_format="single_file">
+			<var name="xtime"/>
+			<var name="daysSinceStartOfSim"/>
+			<var name="wmtIntervalSeconds"/>
+			<var name="wmtTemperatureEdges"/>
+			<var name="wmtTemperatureMass"/>
+			<var name="wmtTemperatureCensusStart"/>
+			<var name="wmtTemperatureCensusEnd"/>
+			<var name="wmtSalinityEdges"/>
+			<var name="wmtSalinityMass"/>
+			<var name="wmtSalinityCensusStart"/>
+			<var name="wmtSalinityCensusEnd"/>
+			<var name="wmtSigma2Edges"/>
+			<var name="wmtSigma2Mass"/>
+			<var name="wmtSigma2CensusStart"/>
+			<var name="wmtSigma2CensusEnd"/>
+			<var_array name="wmtTemperatureTerms"/>
+			<var_array name="wmtSalinityTerms"/>
+			<var_array name="wmtSigma2Terms"/>
+		</stream>
+		<stream name="waterMassTransformationRestart"
+				type="input;output"
+				mode="forward"
+				filename_template="restarts/restart.AM.waterMassTransformation.$Y-$M-$D_$h.$m.$s.nc"
+				filename_interval="output_interval"
+				clobber_mode="replace_files"
+				packages="waterMassTransformationAMPKG"
+				input_interval="initial_only"
+				output_interval="stream:restart:output_interval"
+				immutable="true">
+			<var name="wmtNewInterval"/>
+			<var name="wmtIntervalSeconds"/>
+			<var name="wmtTemperatureSums"/>
+			<var name="wmtTemperatureCensusStart"/>
+			<var name="wmtSalinitySums"/>
+			<var name="wmtSalinityCensusStart"/>
+			<var name="wmtSigma2Sums"/>
+			<var name="wmtSigma2CensusStart"/>
+		</stream>
+	</streams>

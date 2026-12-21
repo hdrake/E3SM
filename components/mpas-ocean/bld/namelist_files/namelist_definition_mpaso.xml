@@ -6956,4 +6956,183 @@ Valid values: A restart stream with state of the conservation check.
 Default: Defined in namelist_defaults.xml
 </entry>
 
+
+<!-- AM_waterMassTransformation -->
+
+<entry id="config_AM_waterMassTransformation_enable" type="logical"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+If true, ocean analysis member waterMassTransformation is called.
+
+Valid values: .true. or .false.
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_compute_interval" type="char*1024"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Timestamp determining how often analysis member computation should be performed. The budget needs every time step.
+
+Valid values: 'dt'
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_output_stream" type="char*1024"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Name of the stream that the waterMassTransformation analysis member should be tied to. Terms are means over its output interval.
+
+Valid values: Any existing stream name
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_restart_stream" type="char*1024"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Name of the restart stream the analysis member will use to initialize itself if restart is enabled.
+
+Valid values: A restart stream with the state of the waterMassTransformation analysis member.
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_compute_on_startup" type="logical"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Logical flag determining if an analysis member computation occurs on start-up. Not supported.
+
+Valid values: .false.
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_write_on_startup" type="logical"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Logical flag determining if an analysis member write occurs on start-up. Not supported.
+
+Valid values: .false.
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_binning" type="char*1024"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+How layers are divided among bins. plm: the tracer and its tendencies vary linearly inside each layer. layer_mean: each layer goes entirely to the bin of its mean value.
+
+Valid values: 'plm' or 'layer_mean'
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_temperature" type="logical"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+If true, compute the budget in temperature classes.
+
+Valid values: .true. or .false.
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_salinity" type="logical"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+If true, compute the budget in salinity classes.
+
+Valid values: .true. or .false.
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_sigma2" type="logical"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+If true, compute the budget in classes of potential density referenced to 2000 dbar.
+
+Valid values: .true. or .false.
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_nTemperatureBins" type="integer"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Number of Temperature bins. One open-ended bin is added at each end.
+
+Valid values: Any positive integer
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_minTemperature" type="real"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Lower edge of the first Temperature bin.
+
+Valid values: any real number smaller than config_AM_waterMassTransformation_maxTemperature
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_maxTemperature" type="real"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Upper edge of the last Temperature bin.
+
+Valid values: any real number greater than config_AM_waterMassTransformation_minTemperature
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_edges_file_Temperature" type="char*1024"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Text file with the nTemperatureBins+1 Temperature bin edges, increasing, separated by spaces or new lines. If given, minTemperature and maxTemperature are ignored.
+
+Valid values: 'none' or path to a file
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_nSalinityBins" type="integer"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Number of Salinity bins. One open-ended bin is added at each end.
+
+Valid values: Any positive integer
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_minSalinity" type="real"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Lower edge of the first Salinity bin.
+
+Valid values: any real number smaller than config_AM_waterMassTransformation_maxSalinity
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_maxSalinity" type="real"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Upper edge of the last Salinity bin.
+
+Valid values: any real number greater than config_AM_waterMassTransformation_minSalinity
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_edges_file_Salinity" type="char*1024"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Text file with the nSalinityBins+1 Salinity bin edges, increasing, separated by spaces or new lines. If given, minSalinity and maxSalinity are ignored.
+
+Valid values: 'none' or path to a file
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_nSigma2Bins" type="integer"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Number of Sigma2 bins. One open-ended bin is added at each end.
+
+Valid values: Any positive integer
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_minSigma2" type="real"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Lower edge of the first Sigma2 bin.
+
+Valid values: any real number smaller than config_AM_waterMassTransformation_maxSigma2
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_maxSigma2" type="real"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Upper edge of the last Sigma2 bin.
+
+Valid values: any real number greater than config_AM_waterMassTransformation_minSigma2
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_edges_file_Sigma2" type="char*1024"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+Text file with the nSigma2Bins+1 Sigma2 bin edges, increasing, separated by spaces or new lines. If given, minSigma2 and maxSigma2 are ignored.
+
+Valid values: 'none' or path to a file
+Default: Defined in namelist_defaults.xml
+</entry>
+
 </namelist_definition>

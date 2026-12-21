@@ -328,14 +328,14 @@ contains
       call mpas_pool_get_array(amPool, 'wmtIntervalSeconds', seconds)
 
       timeStep = mpas_get_clock_timestep(domain % clock, err)
-      if (err /= 0) return
+      if (err /= 0) call stop_run('the time step from the clock')
       call mpas_get_timeInterval(timeStep, dt=dt)
-      seconds = seconds + dt
 
       outputDue = mpas_stream_mgr_ringing_alarms(domain % streamManager, &
                      streamID=config_AM_waterMassTransformation_output_stream, &
                      direction=MPAS_STREAM_OUTPUT, ierr=err)
-      if (err /= 0) return
+      if (err /= 0) call stop_run('the alarm of its output stream')
+      seconds = seconds + dt
 
       allocate(step(bufferStart(nClasses+1) - 1))
       call bin_step(domain, timeLevel, .true., step)
@@ -952,9 +952,13 @@ contains
          if (edges(i) <= edges(i-1)) call stop_run('increasing '//trim(name)//' bin edges')
       end do
 
-      ! sums from a restart are only valid with the same bins
-      if (restarted .and. any(edges(:) /= previous(:))) &
-         call stop_run('the '//trim(name)//' bin edges of its restart file')
+      ! Sums from a restart are only valid with the same bins.  Allow for the
+      ! last bits (another compiler or flags), then keep the restart's edges.
+      if (restarted) then
+         if (any(abs(edges(:) - previous(:)) > 1.0e-10_RKIND * (abs(edges(n) - edges(1)) + abs(edges(:))))) &
+            call stop_run('the '//trim(name)//' bin edges of its restart file')
+         edges(:) = previous(:)
+      end if
       deallocate(previous)
 
    end subroutine set_edges!}}}

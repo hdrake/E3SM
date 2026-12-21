@@ -795,12 +795,18 @@ contains
          dRhodS    !< Output: its derivative with salinity
 
       real (kind=RKIND), dimension(:,:), allocatable :: zRef, surfaceValue
-      real (kind=RKIND) :: depth, pressure, slope
+      real (kind=RKIND) :: depth, pressure, slope, tMin, tMax, sMin, sMax
       integer :: i, iCell, k, err
 
       allocate(zRef(nVertLevels,nCellsOwned), surfaceValue(size(activeTracers,1),nCellsOwned))
       surfaceValue(:,:) = 0.0_RKIND ! used only for surface displacement
 
+      ! Range in which the routines use T and S, as in their modules: outside it
+      ! they use the nearest bound, so density does not change there.
+      tMin = -huge(1.0_RKIND)
+      tMax =  huge(1.0_RKIND)
+      sMin = -huge(1.0_RKIND)
+      sMax =  huge(1.0_RKIND)
       select case (trim(config_eos_type))
       case ('linear')
          call ocn_equation_of_state_linear_density(nVertLevels, nCellsOwned, 0, 'relative', &
@@ -816,11 +822,19 @@ contains
             depth = depth - (pressure - sigma2PressureBar) / slope
          end do
          zRef(:,:) = -depth
+         tMin = -2.0_RKIND
+         tMax = 40.0_RKIND
+         sMin =  0.0_RKIND
+         sMax = 42.0_RKIND
          call ocn_equation_of_state_jm_density(nVertLevels, nCellsOwned, 0, 'relative', &
                   indexT, indexS, activeTracers, zRef, minLevelCell, maxLevelCell, sigma2, err, &
                   dRhodT, dRhodS, surfaceValue)
       case ('wright')
          zRef(:,:) = -sigma2PressureBar * 1.0e5_RKIND / (rho_sw * gravity)
+         tMin = -3.0_RKIND
+         tMax = 30.0_RKIND
+         sMin = 28.0_RKIND
+         sMax = 38.0_RKIND
          call ocn_equation_of_state_wright_density(nVertLevels, nCellsOwned, 0, 'relative', &
                   indexT, indexS, activeTracers, zRef, maxLevelCell, sigma2, err, &
                   dRhodT, dRhodS, surfaceValue)
@@ -828,13 +842,19 @@ contains
          call stop_run("config_eos_type = 'linear', 'jm' or 'wright' for sigma2")
       end select
 
-      ! from expansion coefficients to derivatives
+      ! From expansion coefficients to derivatives.  Where T or S is out of
+      ! range, the derivative of the density actually computed is zero, and
+      ! tendencies must use it to match the change of the binned census.
       !$omp parallel
       !$omp do schedule(runtime) private(k)
       do iCell = 1, nCellsOwned
          do k = 1, nVertLevels
             dRhodT(k,iCell) = -sigma2(k,iCell) * dRhodT(k,iCell)
             dRhodS(k,iCell) =  sigma2(k,iCell) * dRhodS(k,iCell)
+            if (activeTracers(indexT,k,iCell) < tMin .or. activeTracers(indexT,k,iCell) > tMax) &
+               dRhodT(k,iCell) = 0.0_RKIND
+            if (activeTracers(indexS,k,iCell) < sMin .or. activeTracers(indexS,k,iCell) > sMax) &
+               dRhodS(k,iCell) = 0.0_RKIND
             sigma2(k,iCell) =  sigma2(k,iCell) - 1000.0_RKIND
          end do
       end do

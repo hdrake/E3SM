@@ -56,6 +56,7 @@ module ocn_water_mass_transformation
    use mpas_timekeeping
    use mpas_stream_manager
    use mpas_log
+   use mpas_timer
 
    use ocn_constants
    use ocn_config
@@ -510,7 +511,7 @@ contains
       real (kind=RKIND), dimension(nProcesses,nVertLevels) :: qT, qS, q2
       real (kind=RKIND) :: invH
       logical :: frazilOn
-      integer :: iCell, k, kMin, kMax, nBuffer, nProc, nThreads, iThread, nSigma2
+      integer :: iCell, k, kMin, kMax, nBuffer, nProc, nThreads, iThread, nSigma2, binLow, binHigh
       logical :: edgesDue
 
       nBuffer = bufferStart(nClasses+1) - 1
@@ -579,11 +580,15 @@ contains
       !$omp parallel private(iThread, colT, colS, col2)
       iThread = 0
       !$ iThread = omp_get_thread_num()
+      ! column buffers, kept zero outside the bins of the column at hand
       if (griddedOn(iTemp))   allocate(colT(nSums, 0:nBins(iTemp)+1))
       if (griddedOn(iSalt))   allocate(colS(nSums, 0:nBins(iSalt)+1))
       if (griddedOn(iSigma2)) allocate(col2(nSums, 0:nBins(iSigma2)+1))
+      if (allocated(colT)) colT(:,:) = 0.0_RKIND
+      if (allocated(colS)) colS(:,:) = 0.0_RKIND
+      if (allocated(col2)) col2(:,:) = 0.0_RKIND
       !$omp do schedule(static) &
-      !$omp    private(k, kMin, kMax, mass, source, frazil, qT, qS, q2, invH)
+      !$omp    private(k, kMin, kMax, mass, source, frazil, qT, qS, q2, invH, binLow, binHigh)
       do iCell = 1, nCellsOwned
          kMin = minLevelCell(iCell)
          kMax = maxLevelCell(iCell)
@@ -654,21 +659,19 @@ contains
          ! With gridded output each column is binned on its own first, so
          ! that its sums can be kept too.
          if (griddedOn(iTemp)) then
-            colT(:,:) = 0.0_RKIND
             call bin_column(kMin, kMax, activeTracers(indexT,:,iCell), restingThickness(:,iCell), mass, source, &
-                            nProc, qT, nBins(iTemp), edgesT, colT)
-            call add_cell(nBins(iTemp), edgesT, colT, dtSum, cellCensus, perThread(bufferStart(iTemp),iThread), &
-                          cellSumsT(:,:,iCell), cellCensusT(:,iCell))
+                            nProc, qT, nBins(iTemp), edgesT, colT, binLow, binHigh)
+            call add_cell(nBins(iTemp), edgesT, colT, binLow, binHigh, dtSum, cellCensus, &
+                          perThread(bufferStart(iTemp),iThread), cellSumsT(:,:,iCell), cellCensusT(:,iCell))
          else if (classOn(iTemp)) then
             call bin_column(kMin, kMax, activeTracers(indexT,:,iCell), restingThickness(:,iCell), mass, source, &
                             nProc, qT, nBins(iTemp), edgesT, perThread(bufferStart(iTemp),iThread))
          end if
          if (griddedOn(iSalt)) then
-            colS(:,:) = 0.0_RKIND
             call bin_column(kMin, kMax, activeTracers(indexS,:,iCell), restingThickness(:,iCell), mass, source, &
-                            nProc, qS, nBins(iSalt), edgesS, colS)
-            call add_cell(nBins(iSalt), edgesS, colS, dtSum, cellCensus, perThread(bufferStart(iSalt),iThread), &
-                          cellSumsS(:,:,iCell), cellCensusS(:,iCell))
+                            nProc, qS, nBins(iSalt), edgesS, colS, binLow, binHigh)
+            call add_cell(nBins(iSalt), edgesS, colS, binLow, binHigh, dtSum, cellCensus, &
+                          perThread(bufferStart(iSalt),iThread), cellSumsS(:,:,iCell), cellCensusS(:,iCell))
          else if (classOn(iSalt)) then
             call bin_column(kMin, kMax, activeTracers(indexS,:,iCell), restingThickness(:,iCell), mass, source, &
                             nProc, qS, nBins(iSalt), edgesS, perThread(bufferStart(iSalt),iThread))
@@ -680,10 +683,9 @@ contains
                end do
             end if
             if (griddedOn(iSigma2)) then
-               col2(:,:) = 0.0_RKIND
                call bin_column(kMin, kMax, sigma2(:,iCell), restingThickness(:,iCell), mass, source, &
-                               nProc, q2, nBins(iSigma2), edges2, col2)
-               call add_cell(nBins(iSigma2), edges2, col2, dtSum, cellCensus, &
+                               nProc, q2, nBins(iSigma2), edges2, col2, binLow, binHigh)
+               call add_cell(nBins(iSigma2), edges2, col2, binLow, binHigh, dtSum, cellCensus, &
                              perThread(bufferStart(iSigma2),iThread), cellSums2(:,:,iCell), cellCensus2(:,iCell))
             else
                call bin_column(kMin, kMax, sigma2(:,iCell), restingThickness(:,iCell), mass, source, &
@@ -699,8 +701,10 @@ contains
 
       if (edgesDue) then
          if (.not. allocated(sigma2)) allocate(sigma2(1,1), dRhodT(1,1), dRhodS(1,1))
+         call mpas_timer_start('wmt_edges')
          call bin_edges(activeTracers, indexT, indexS, restingThickness, sigma2, dRhodT, dRhodS, &
                         edgesT, edgesS, edges2, dtSum, edgeSumsT, edgeSumsS, edgeSums2)
+         call mpas_timer_stop('wmt_edges')
       end if
 
       local(:) = perThread(:,0)
@@ -733,7 +737,7 @@ contains
 !
 !-----------------------------------------------------------------------
 
-   subroutine bin_column(kMin, kMax, tracer, weight, mass, source, nProc, q, n, edges, sums)!{{{
+   subroutine bin_column(kMin, kMax, tracer, weight, mass, source, nProc, q, n, edges, sums, binLow, binHigh)!{{{
 
       integer, intent(in) :: kMin, kMax          !< Input: active layers
       real (kind=RKIND), dimension(:), intent(in) :: &
@@ -746,6 +750,7 @@ contains
       integer, intent(in) :: n                   !< Input: number of finite bins
       real (kind=RKIND), dimension(n+1), intent(in) :: edges
       real (kind=RKIND), dimension(nSums,0:n+1), intent(inout) :: sums
+      integer, intent(out), optional :: binLow, binHigh !< Output: range of bins added to
 
       real (kind=RKIND), dimension(nProcesses) :: q0, q1
       real (kind=RKIND) :: factor, c0, c1, sFrom, sTo, sEnd, s0, s1, part0, part1, value
@@ -765,6 +770,14 @@ contains
 
          iFirst = find_bin(n, edges, min(c0, c0 + c1))
          iLast  = find_bin(n, edges, max(c0, c0 + c1))
+         if (present(binLow)) then
+            if (k == kMin) then
+               binLow = iFirst
+               binHigh = iLast
+            end if
+            binLow = min(binLow, iFirst)
+            binHigh = max(binHigh, iLast)
+         end if
 
          ! go through the bins in increasing order, so from the bottom of
          ! the layer upward if the tracer decreases with depth
@@ -870,19 +883,31 @@ contains
 !
 !-----------------------------------------------------------------------
 
-   subroutine add_cell(n, edges, column, dtSum, cellCensus, sums, cellSums, censusCell)!{{{
+   subroutine add_cell(n, edges, column, binLow, binHigh, dtSum, cellCensus, sums, cellSums, censusCell)!{{{
 
       integer, intent(in) :: n
       real (kind=RKIND), dimension(n+1), intent(in) :: edges
-      real (kind=RKIND), dimension(nSums,0:n+1), intent(in) :: column
+      real (kind=RKIND), dimension(nSums,0:n+1), intent(inout) :: column !< Input: zero outside binLow:binHigh; Output: zero
+      integer, intent(in) :: binLow, binHigh
       real (kind=RKIND), intent(in) :: dtSum
       integer, intent(in) :: cellCensus
       real (kind=RKIND), dimension(nSums,0:n+1), intent(inout) :: sums, cellSums
       real (kind=RKIND), dimension(0:n+1), intent(inout) :: censusCell
 
-      sums(:,:) = sums(:,:) + column(:,:)
-      if (dtSum > 0.0_RKIND) cellSums(:,:) = cellSums(:,:) + dtSum * column(:,:)
+      integer :: i
+
+      do i = binLow, binHigh
+         sums(:,i) = sums(:,i) + column(:,i)
+      end do
+      if (dtSum > 0.0_RKIND) then
+         do i = binLow, binHigh
+            cellSums(:,i) = cellSums(:,i) + dtSum * column(:,i)
+         end do
+      end if
       if (cellCensus > 0) call census(nSums, n, edges, column, sMass, sMassTracer, censusCell)
+      do i = binLow, binHigh
+         column(:,i) = 0.0_RKIND
+      end do
 
    end subroutine add_cell!}}}
 
@@ -915,7 +940,26 @@ contains
       real (kind=RKIND), dimension(:,:,:), pointer :: edgeSumsT, edgeSumsS, edgeSums2
 
       real (kind=RKIND) :: flux, weight, factor, shiftT, shiftS, c0, c1
-      integer :: iEdge, k, up, kMin, kMax, kUp, kDn
+      integer, dimension(:,:), allocatable :: hintT, hintS, hint2
+      integer :: iCell, iEdge, k, up, kMin, kMax, kUp, kDn, nCells
+
+      ! Bin of each layer of each cell that can be upwind of an owned edge, as
+      ! a starting point: the shifted profile on an edge is mostly nearby.
+      nCells = nCellsHalo(1)
+      if (griddedOn(iTemp))   allocate(hintT(nVertLevels,nCells))
+      if (griddedOn(iSalt))   allocate(hintS(nVertLevels,nCells))
+      if (griddedOn(iSigma2)) allocate(hint2(nVertLevels,nCells))
+      !$omp parallel
+      !$omp do schedule(runtime) private(k)
+      do iCell = 1, nCells
+         do k = minLevelCell(iCell), maxLevelCell(iCell)
+            if (griddedOn(iTemp)) hintT(k,iCell) = find_bin(nBins(iTemp), edgesT, activeTracers(indexT,k,iCell))
+            if (griddedOn(iSalt)) hintS(k,iCell) = find_bin(nBins(iSalt), edgesS, activeTracers(indexS,k,iCell))
+            if (griddedOn(iSigma2)) hint2(k,iCell) = find_bin(nBins(iSigma2), edges2, sigma2(k,iCell))
+         end do
+      end do
+      !$omp end do
+      !$omp end parallel
 
       !$omp parallel
       !$omp do schedule(runtime) &
@@ -945,22 +989,26 @@ contains
             if (griddedOn(iTemp)) then
                c1 = factor * (activeTracers(indexT,kDn,up) - activeTracers(indexT,kUp,up))
                c0 = activeTracers(indexT,k,up) + shiftT - 0.5_RKIND * c1
-               call bin_segment(c0, c1, weight, nBins(iTemp), edgesT, edgeSumsT(:,:,iEdge))
+               call bin_segment(c0, c1, weight, nBins(iTemp), edgesT, hintT(k,up), edgeSumsT(:,:,iEdge))
             end if
             if (griddedOn(iSalt)) then
                c1 = factor * (activeTracers(indexS,kDn,up) - activeTracers(indexS,kUp,up))
                c0 = activeTracers(indexS,k,up) + shiftS - 0.5_RKIND * c1
-               call bin_segment(c0, c1, weight, nBins(iSalt), edgesS, edgeSumsS(:,:,iEdge))
+               call bin_segment(c0, c1, weight, nBins(iSalt), edgesS, hintS(k,up), edgeSumsS(:,:,iEdge))
             end if
             if (griddedOn(iSigma2)) then
                c1 = factor * (sigma2(kDn,up) - sigma2(kUp,up))
                c0 = sigma2(k,up) + dRhodT(k,up) * shiftT + dRhodS(k,up) * shiftS - 0.5_RKIND * c1
-               call bin_segment(c0, c1, weight, nBins(iSigma2), edges2, edgeSums2(:,:,iEdge))
+               call bin_segment(c0, c1, weight, nBins(iSigma2), edges2, hint2(k,up), edgeSums2(:,:,iEdge))
             end if
          end do
       end do
       !$omp end do
       !$omp end parallel
+
+      if (allocated(hintT)) deallocate(hintT)
+      if (allocated(hintS)) deallocate(hintS)
+      if (allocated(hint2)) deallocate(hint2)
 
    end subroutine bin_edges!}}}
 
@@ -976,18 +1024,19 @@ contains
 !
 !-----------------------------------------------------------------------
 
-   subroutine bin_segment(c0, c1, weight, n, edges, sums)!{{{
+   subroutine bin_segment(c0, c1, weight, n, edges, hint, sums)!{{{
 
       real (kind=RKIND), intent(in) :: c0, c1, weight
       integer, intent(in) :: n
       real (kind=RKIND), dimension(n+1), intent(in) :: edges
+      integer, intent(in) :: hint      !< Input: a bin near the profile
       real (kind=RKIND), dimension(nEdgeSums,0:n+1), intent(inout) :: sums
 
       real (kind=RKIND) :: sFrom, sTo, sEnd, s0, s1, part0, part1
       integer :: iBin, iFirst, iLast
 
-      iFirst = find_bin(n, edges, min(c0, c0 + c1))
-      iLast  = find_bin(n, edges, max(c0, c0 + c1))
+      iFirst = find_bin_near(n, edges, min(c0, c0 + c1), hint)
+      iLast  = find_bin_near(n, edges, max(c0, c0 + c1), iFirst)
       if (c1 >= 0.0_RKIND) then
          sFrom = 0.0_RKIND
          sEnd  = 1.0_RKIND
@@ -1116,6 +1165,34 @@ contains
       end do
 
    end function find_bin!}}}
+
+!***********************************************************************
+!
+!  function find_bin_near
+!
+!> \brief   As find_bin, searching outward from a given bin
+!> \author  Henri Drake
+!> \date    December 2026
+!
+!-----------------------------------------------------------------------
+
+   integer function find_bin_near(n, edges, x, start)!{{{
+
+      integer, intent(in) :: n, start
+      real (kind=RKIND), dimension(n+1), intent(in) :: edges
+      real (kind=RKIND), intent(in) :: x
+
+      find_bin_near = start
+      do while (find_bin_near > 0)
+         if (edges(find_bin_near) <= x) exit
+         find_bin_near = find_bin_near - 1
+      end do
+      do while (find_bin_near <= n)
+         if (edges(find_bin_near+1) > x) exit
+         find_bin_near = find_bin_near + 1
+      end do
+
+   end function find_bin_near!}}}
 
 !***********************************************************************
 !

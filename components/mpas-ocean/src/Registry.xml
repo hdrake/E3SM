@@ -3212,6 +3212,14 @@
 				 description="salinity tendency due to vertical mixing"
 			/>
 		</var_array>
+		<var_array name="activeTracerVertMixRediTendency" type="real" dimensions="nVertLevels nCells Time" packages="tracerBudget">
+			<var name="temperatureVertMixRediTendency" array_group="activeTracerVertMixRediTendGroup" units="C s^-1" name_in_code="temperatureVertMixRediTendency"
+				 description="part of the potential temperature tendency due to vertical mixing that comes from the vertical (K33) term of Redi isopycnal mixing"
+			/>
+			<var name="salinityVertMixRediTendency" array_group="activeTracerVertMixRediTendGroup" units="1.e-3 s^-1" name_in_code="salinityVertMixRediTendency"
+				 description="part of the salinity tendency due to vertical mixing that comes from the vertical (K33) term of Redi isopycnal mixing"
+			/>
+		</var_array>
 		<var_array name="tracersSurfaceValue" type="real" dimensions="nCells Time">
 			<var name="temperatureSurfaceValue" array_group="surfaceValues" units="C" name_in_code="temperatureSurfaceValue"
 				description="potential temperature extrapolated to ocean surface"

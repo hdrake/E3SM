@@ -29,6 +29,14 @@
 !>               fluxes and frazil
 !>  remainder    numerical mixing and time step error
 !>
+!>  Redi isopycnal mixing is split by the model: its vertical (K33) term is
+!>  solved with vertical mixing and so is in VertMix, the rest is in HorMix.
+!>  VertMixRedi is that part of VertMix (not a further process), so
+!>
+!>     isopycnal mixing = HorMix + VertMixRedi   (without del2 or del4
+!>                                                mixing of tracers)
+!>     diapycnal mixing = VertMix - VertMixRedi + NonLocal
+!>
 !>  < > is the mean over a layer.  By default lam and all q_p vary
 !>  linearly inside a layer, with slopes from the same linear operator.
 !>  It keeps layer means, and its weights (restingThickness) are fixed in
@@ -95,24 +103,26 @@ module ocn_water_mass_transformation
       (/ 'Temperature', 'Salinity   ', 'Sigma2     ' /)
 
    ! binned sums (nWmtSums in the Registry)
-   integer, parameter :: nSums = 13, &
+   integer, parameter :: nSums = 14, &
       sMass = 1,        &! mass
       sMassTracer = 2,  &! mass * tracer
       sSource = 3,      &! mass source
       sSourceTracer = 4,&! mass source * tracer
       sProcess = 4       ! processes follow, in the order below
 
-   integer, parameter :: nProcesses = 9, &
+   integer, parameter :: nProcesses = 10, &
       pHorAdv = 1, pVertAdv = 2, pHorMix = 3, pVertMix = 4, pNonLocal = 5, &
-      pSurface = 6, pUndiluted = 7, pShortWave = 8, pFrazil = 9
+      pSurface = 6, pUndiluted = 7, pShortWave = 8, pFrazil = 9, &
+      pVertMixRedi = 10  ! the part of pVertMix due to Redi isopycnal mixing
 
    ! output terms: the processes, then these
-   integer, parameter :: nTerms = 12, tSource = 10, tCensus = 11, tRemainder = 12
+   integer, parameter :: nTerms = 13, tSource = 11, tCensus = 12, tRemainder = 13
    character (len=20), parameter :: termName(nTerms) = &
       (/ 'HorAdvection        ', 'VertAdvection       ', 'HorMix              ', &
          'VertMix             ', 'NonLocal            ', 'SurfaceFlux         ', &
          'SurfaceFluxUndiluted', 'ShortWave           ', 'Frazil              ', &
-         'MassSource          ', 'Census              ', 'Remainder           ' /)
+         'VertMixRedi         ', 'MassSource          ', 'Census              ', &
+         'Remainder           ' /)
 
    ! the processes that change water masses, whose sum enters the remainder
    ! binned sums on edges (nWmtEdgeSums in the Registry)
@@ -624,6 +634,8 @@ contains
                qS(pHorMix,k)    = activeTracerHorMixTendency(indexS,k,iCell)
                qT(pVertMix,k)   = activeTracerVertMixTendency(indexT,k,iCell)
                qS(pVertMix,k)   = activeTracerVertMixTendency(indexS,k,iCell)
+               qT(pVertMixRedi,k) = activeTracerVertMixRediTendency(indexT,k,iCell)
+               qS(pVertMixRedi,k) = activeTracerVertMixRediTendency(indexS,k,iCell)
                qT(pUndiluted,k) = activeTracerSurfaceFluxTendency(indexT,k,iCell)
                qS(pUndiluted,k) = activeTracerSurfaceFluxTendency(indexS,k,iCell)
                ! Budget tendencies are of thickness times tracer, per unit of

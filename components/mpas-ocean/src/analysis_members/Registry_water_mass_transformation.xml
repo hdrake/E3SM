@@ -29,7 +29,7 @@
 		<dim name="nWmtRegions" definition="1"
 			description="Number of regions of the waterMassTransformation analysis member. Only the global ocean for now."
 		/>
-		<dim name="nWmtSums" definition="13"
+		<dim name="nWmtSums" definition="14"
 			description="Number of binned sums accumulated by the waterMassTransformation analysis member."
 		/>
 		<dim name="nWmtEdgeSums" definition="2"
@@ -182,6 +182,9 @@
 			<var name="wmtTemperatureFrazil" array_group="wmtTemperatureGroup" units="kg C s^-1"
 				description="Temperature class budget, integrated across each bin: frazil formation, including dilution. Divide by the bin width for a transformation in kg s^-1."
 			/>
+			<var name="wmtTemperatureVertMixRedi" array_group="wmtTemperatureGroup" units="kg C s^-1"
+				description="Temperature class budget, integrated across each bin: part of VertMix due to the vertical (K33) term of Redi isopycnal mixing. Not a further process of the budget: HorMix + VertMixRedi is isopycnal mixing, VertMix - VertMixRedi + NonLocal diapycnal mixing. Divide by the bin width for a transformation in kg s^-1."
+			/>
 			<var name="wmtTemperatureMassSource" array_group="wmtTemperatureGroup" units="kg C s^-1"
 				description="Temperature class budget, integrated across each bin: water added by surface fluxes and frazil, at the tracer value of the layer it enters. Divide by the bin width for a transformation in kg s^-1."
 			/>
@@ -235,6 +238,9 @@
 			<var name="wmtSalinityFrazil" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
 				description="Salinity class budget, integrated across each bin: frazil formation, including dilution. Divide by the bin width for a transformation in kg s^-1."
 			/>
+			<var name="wmtSalinityVertMixRedi" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget, integrated across each bin: part of VertMix due to the vertical (K33) term of Redi isopycnal mixing. Not a further process of the budget: HorMix + VertMixRedi is isopycnal mixing, VertMix - VertMixRedi + NonLocal diapycnal mixing. Divide by the bin width for a transformation in kg s^-1."
+			/>
 			<var name="wmtSalinityMassSource" array_group="wmtSalinityGroup" units="kg 1.e-3 s^-1"
 				description="Salinity class budget, integrated across each bin: water added by surface fluxes and frazil, at the tracer value of the layer it enters. Divide by the bin width for a transformation in kg s^-1."
 			/>
@@ -287,6 +293,9 @@
 			/>
 			<var name="wmtSigma2Frazil" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
 				description="Sigma2 class budget, integrated across each bin: frazil formation, including dilution. Divide by the bin width for a transformation in kg s^-1."
+			/>
+			<var name="wmtSigma2VertMixRedi" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget, integrated across each bin: part of VertMix due to the vertical (K33) term of Redi isopycnal mixing. Not a further process of the budget: HorMix + VertMixRedi is isopycnal mixing, VertMix - VertMixRedi + NonLocal diapycnal mixing. Divide by the bin width for a transformation in kg s^-1."
 			/>
 			<var name="wmtSigma2MassSource" array_group="wmtSigma2Group" units="kg kg m^-3 s^-1"
 				description="Sigma2 class budget, integrated across each bin: water added by surface fluxes and frazil, at the tracer value of the layer it enters. Divide by the bin width for a transformation in kg s^-1."
@@ -350,6 +359,9 @@
 			<var name="wmtTemperatureCellFrazil" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
 				description="Temperature class budget of each cell, integrated across each bin: Frazil, as wmtTemperatureFrazil. Summed over all cells it is wmtTemperatureFrazil."
 			/>
+			<var name="wmtTemperatureCellVertMixRedi" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: VertMixRedi, as wmtTemperatureVertMixRedi. Summed over all cells it is wmtTemperatureVertMixRedi."
+			/>
 			<var name="wmtTemperatureCellMassSource" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
 				description="Temperature class budget of each cell, integrated across each bin: MassSource, as wmtTemperatureMassSource. Summed over all cells it is wmtTemperatureMassSource."
 			/>
@@ -409,6 +421,9 @@
 			<var name="wmtSalinityCellFrazil" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
 				description="Salinity class budget of each cell, integrated across each bin: Frazil, as wmtSalinityFrazil. Summed over all cells it is wmtSalinityFrazil."
 			/>
+			<var name="wmtSalinityCellVertMixRedi" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: VertMixRedi, as wmtSalinityVertMixRedi. Summed over all cells it is wmtSalinityVertMixRedi."
+			/>
 			<var name="wmtSalinityCellMassSource" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
 				description="Salinity class budget of each cell, integrated across each bin: MassSource, as wmtSalinityMassSource. Summed over all cells it is wmtSalinityMassSource."
 			/>
@@ -467,6 +482,9 @@
 			/>
 			<var name="wmtSigma2CellFrazil" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
 				description="Sigma2 class budget of each cell, integrated across each bin: Frazil, as wmtSigma2Frazil. Summed over all cells it is wmtSigma2Frazil."
+			/>
+			<var name="wmtSigma2CellVertMixRedi" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: VertMixRedi, as wmtSigma2VertMixRedi. Summed over all cells it is wmtSigma2VertMixRedi."
 			/>
 			<var name="wmtSigma2CellMassSource" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
 				description="Sigma2 class budget of each cell, integrated across each bin: MassSource, as wmtSigma2MassSource. Summed over all cells it is wmtSigma2MassSource."

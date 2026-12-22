@@ -20,6 +20,8 @@ module ocn_vmix_coefs_redi
 
    use ocn_constants
    use ocn_config
+   use ocn_mesh, only: nCellsOwned, minLevelCell, maxLevelCell, nEdgesOnCell, edgesOnCell, &
+                       areaCell, dvEdge, dcEdge
    use ocn_diagnostics_variables
 
    implicit none
@@ -41,6 +43,7 @@ module ocn_vmix_coefs_redi
    private :: ocn_tracer_vmix_coefs_redi
 
    public :: ocn_vmix_coefs_redi_build, &
+             ocn_tracer_vmix_redi_tend, &
              ocn_vmix_coefs_redi_init
 
    !--------------------------------------------------------------------
@@ -218,6 +221,65 @@ contains
    !--------------------------------------------------------------------
 
    end subroutine ocn_tracer_vmix_coefs_redi!}}}
+
+!***********************************************************************
+!
+!  routine ocn_tracer_vmix_redi_tend
+!
+!> \brief   Part of the implicit vertical mixing tendency due to Redi
+!> \author  Henri Drake
+!> \date    December 2026
+!> \details
+!>  The implicit solve mixes tracers with the sum of the diapycnal
+!>  diffusivity and the vertical (K33) Redi diffusivity added by
+!>  ocn_tracer_vmix_coefs_redi.  Its flux is linear in the diffusivity and
+!>  uses the tracers after the solve, so the Redi part of the tendency is
+!>  that of the Redi diffusivity acting on those tracers.  The rest of the
+!>  tendency is diapycnal mixing.  Diagnostic only.  Call after the solve,
+!>  before k33, RediKappa or layerThickness change.
+!
+!-----------------------------------------------------------------------
+
+   subroutine ocn_tracer_vmix_redi_tend(layerThickness, tracers, tend)!{{{
+
+      real (kind=RKIND), dimension(:,:), intent(in) :: &
+         layerThickness !< Input: layer thickness used in the solve
+      real (kind=RKIND), dimension(:,:,:), intent(in) :: &
+         tracers        !< Input: tracers after the solve
+      real (kind=RKIND), dimension(:,:,:), intent(out) :: &
+         tend           !< Output: tracer tendency due to vertical Redi mixing
+
+      integer :: i, iCell, iEdge, iTracer, k
+      real (kind=RKIND) :: rediKappaCell, coef, flux
+
+      !$omp parallel
+      !$omp do schedule(runtime) private(i, iEdge, iTracer, k, rediKappaCell, coef, flux)
+      do iCell = 1, nCellsOwned
+         tend(:,:,iCell) = 0.0_RKIND
+         ! GOTM replaces the diffusivity after Redi is added, which removes Redi's part
+         if (.not. rediDiffOn .or. config_use_gotm) cycle
+
+         rediKappaCell = 0.0_RKIND
+         do i = 1, nEdgesOnCell(iCell)
+            iEdge = edgesOnCell(i,iCell)
+            rediKappaCell = rediKappaCell + 0.25_RKIND*RediKappa(iEdge)*dvEdge(iEdge)*dcEdge(iEdge)
+         end do
+
+         do k = minLevelCell(iCell)+1, maxLevelCell(iCell)
+            coef = 2.0_RKIND * rediKappaCell * k33(k,iCell) / areaCell(iCell) &
+                 / (layerThickness(k-1,iCell) + layerThickness(k,iCell))
+            do iTracer = 1, size(tend, dim=1)
+               ! downward flux through the top of layer k
+               flux = coef * (tracers(iTracer,k-1,iCell) - tracers(iTracer,k,iCell))
+               tend(iTracer,k-1,iCell) = tend(iTracer,k-1,iCell) - flux / layerThickness(k-1,iCell)
+               tend(iTracer,k,iCell)   = tend(iTracer,k,iCell)   + flux / layerThickness(k,iCell)
+            end do
+         end do
+      end do
+      !$omp end do
+      !$omp end parallel
+
+   end subroutine ocn_tracer_vmix_redi_tend!}}}
 
 
 !***********************************************************************

@@ -177,7 +177,8 @@ module ocn_diagnostics_variables
       activeTracerVerticalAdvectionTendency,   &
       activeTracerHorizontalAdvectionEdgeFlux, &
       activeTracerVerticalAdvectionTopFlux,    &
-      activeTracerVertMixTendency
+      activeTracerVertMixTendency,             &
+      activeTracerVertMixRediTendency
 
    real (kind=RKIND), pointer :: daysSinceStartOfSim
    real (kind=RKIND), pointer :: Time
@@ -364,6 +365,9 @@ contains
          call mpas_pool_get_array(diagnosticsPool, &
                   'activeTracerVertMixTendency', &
                    activeTracerVertMixTendency)
+         call mpas_pool_get_array(diagnosticsPool, &
+                  'activeTracerVertMixRediTendency', &
+                   activeTracerVertMixRediTendency)
       end if
 
       if ( config_use_activeTracers_surface_restoring ) then
@@ -1406,6 +1410,7 @@ contains
          nullify(layerThicknessHorizontalFlux, activeTracerHorizontalAdvectionEdgeTransport)
          nullify(activeTracerHorMixTendency,              &
                  activeTracerVertMixTendency,             &
+                 activeTracerVertMixRediTendency,         &
                  temperatureShortWaveTendency,            &
                  activeTracerNonLocalTendency,            &
                  activeTracerSurfaceFluxTendency,         &

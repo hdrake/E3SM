@@ -34,6 +34,17 @@
 !>  It keeps layer means, and its weights (restingThickness) are fixed in
 !>  time, so binned tendencies are the rate of change of the census.  For
 !>  the same reason the slopes are not limited.
+!>
+!>  Optionally (config_AM_waterMassTransformation_gridded_*) the same budget
+!>  is also kept for every cell, and the mass and census carried through
+!>  every edge by horizontal advection, binned, so that budgets of any set of
+!>  cells can be formed afterwards:
+!>
+!>     census = processes + mass source - census carried out + remainder
+!>
+!>  On an edge the tracer of a layer varies as in the upwind cell, shifted so
+!>  that its mean is the value the advection scheme carried.  Heat, salt and
+!>  mass carried through each edge are then those of the model.
 !
 !-----------------------------------------------------------------------
 
@@ -103,6 +114,9 @@ module ocn_water_mass_transformation
          'MassSource          ', 'Census              ', 'Remainder           ' /)
 
    ! the processes that change water masses, whose sum enters the remainder
+   ! binned sums on edges (nWmtEdgeSums in the Registry)
+   integer, parameter :: nEdgeSums = 2, eMass = 1, eMassTracer = 2
+
    integer, parameter :: nPhysical = 6
    integer, parameter :: physical(nPhysical) = &
       (/ pHorMix, pVertMix, pNonLocal, pSurface, pShortWave, pFrazil /)
@@ -111,6 +125,7 @@ module ocn_water_mass_transformation
    real (kind=RKIND), parameter :: sigma2PressureBar = 200.0_RKIND
 
    logical :: classOn(nClasses)       ! budgets to compute
+   logical :: griddedOn(nClasses)     ! budgets of every cell and edge too
    integer :: nBins(nClasses)         ! number of finite bins
    integer :: bufferStart(nClasses+1) ! first element of each class in buffers
    logical :: linearProfile           ! linear profiles, or layer means
@@ -196,6 +211,12 @@ contains
 #ifdef MPAS_OPENACC
       if (classOn(iSigma2)) call stop_run('config_AM_waterMassTransformation_sigma2 = .false. in OpenACC builds')
 #endif
+      griddedOn(iTemp)   = classOn(iTemp)   .and. config_AM_waterMassTransformation_gridded_temperature
+      griddedOn(iSalt)   = classOn(iSalt)   .and. config_AM_waterMassTransformation_gridded_salinity
+      griddedOn(iSigma2) = classOn(iSigma2) .and. config_AM_waterMassTransformation_gridded_sigma2
+      ! only the monotonic scheme keeps the tracer carried through each edge
+      if (any(griddedOn) .and. trim(config_flux_limiter) /= 'monotonic') &
+         call stop_run("config_flux_limiter = 'monotonic' for gridded output")
 
       nonLocalOn   = config_use_cvmix_kpp .and. .not. config_cvmix_kpp_nonlocal_with_implicit_mix
       thickFluxOn  = .not. config_disable_thick_sflux
@@ -272,8 +293,17 @@ contains
       call mpas_pool_get_array(amPool, 'wmtIntervalSeconds', seconds)
       seconds = 0.0_RKIND
 
+      do iClass = 1, nClasses
+         if (.not. griddedOn(iClass)) cycle
+         call mpas_pool_get_array(amPool, 'wmt'//trim(className(iClass))//'CellSums', sums)
+         sums(:,:,:) = 0.0_RKIND
+         call mpas_pool_get_array(amPool, 'wmt'//trim(className(iClass))//'EdgeSums', sums)
+         sums(:,:,:) = 0.0_RKIND
+      end do
+
+      ! also sets the census of each cell at the start
       allocate(step(bufferStart(nClasses+1) - 1))
-      call bin_step(domain, timeLevel, .false., step)
+      call bin_step(domain, timeLevel, .false., 0.0_RKIND, 1, step)
 
       do iClass = 1, nClasses
          call mpas_pool_get_array(amPool, 'wmt'//trim(className(iClass))//'Sums', sums)
@@ -281,7 +311,7 @@ contains
          if (.not. classOn(iClass)) cycle
          call mpas_pool_get_array(amPool, 'wmt'//trim(className(iClass))//'Edges', edges)
          call mpas_pool_get_array(amPool, 'wmt'//trim(className(iClass))//'CensusStart', censusStart)
-         call census(nBins(iClass), edges, step(bufferStart(iClass)), sMass, sMassTracer, censusStart(:,1))
+         call census(nSums, nBins(iClass), edges, step(bufferStart(iClass)), sMass, sMassTracer, censusStart(:,1))
       end do
       deallocate(step)
 
@@ -338,8 +368,14 @@ contains
       if (err /= 0) call stop_run('the alarm of its output stream')
       seconds = seconds + dt
 
+      ! also adds the step to the sums of each cell and edge, and at the end
+      ! of the interval sets the census of each cell at the end
       allocate(step(bufferStart(nClasses+1) - 1))
-      call bin_step(domain, timeLevel, .true., step)
+      if (outputDue) then
+         call bin_step(domain, timeLevel, .true., dt, 2, step)
+      else
+         call bin_step(domain, timeLevel, .true., dt, 0, step)
+      end if
 
       do iClass = 1, nClasses
          if (.not. classOn(iClass)) cycle
@@ -363,14 +399,14 @@ contains
          call mpas_pool_get_array(amPool, trim(prefix)//'Terms', terms)
 
          ! this step ended at the end of the interval
-         call census(nBins(iClass), edges, step(bufferStart(iClass)), sMass, sMassTracer, censusEnd(:,1))
+         call census(nSums, nBins(iClass), edges, step(bufferStart(iClass)), sMass, sMassTracer, censusEnd(:,1))
          mass(:,1) = sums(sMass,:,1) / seconds
 
          allocate(mean(nBins(iClass) + 2, nTerms))
          do iTerm = 1, nProcesses
             mean(:,iTerm) = sums(sProcess+iTerm,:,1) / seconds
          end do
-         call census(nBins(iClass), edges, sums(:,:,1), sSource, sSourceTracer, mean(:,tSource))
+         call census(nSums, nBins(iClass), edges, sums(:,:,1), sSource, sSourceTracer, mean(:,tSource))
          mean(:,tSource) = mean(:,tSource) / seconds
          mean(:,tCensus) = (censusEnd(:,1) - censusStart(:,1)) / seconds
          mean(:,tRemainder) = mean(:,tCensus) - mean(:,tSource)
@@ -382,6 +418,8 @@ contains
             terms(indexTerm,:,1) = mean(:,iTerm)
          end do
          deallocate(mean)
+
+         if (griddedOn(iClass)) call gridded_means(amPool, iClass, seconds)
       end do
       deallocate(step)
 
@@ -443,11 +481,13 @@ contains
 !
 !-----------------------------------------------------------------------
 
-   subroutine bin_step(domain, timeLevel, withTendencies, step)!{{{
+   subroutine bin_step(domain, timeLevel, withTendencies, dtSum, cellCensus, step)!{{{
 
       type (domain_type), intent(inout) :: domain
       integer, intent(in) :: timeLevel
       logical, intent(in) :: withTendencies
+      real (kind=RKIND), intent(in) :: dtSum  !< Input: weight of the step in the cell and edge sums
+      integer, intent(in) :: cellCensus       !< Input: census of each cell: 0 none, 1 start, 2 end
       real (kind=RKIND), dimension(:), intent(out) :: step
 
       type (mpas_pool_type), pointer :: amPool, statePool, tracersPool, forcingPool, verticalMeshPool
@@ -458,6 +498,10 @@ contains
       real (kind=RKIND), dimension(:), pointer :: surfaceThicknessFlux, surfaceThicknessFluxRunoff, &
          surfaceThicknessFluxSubglacialRunoff, edgesT, edgesS, edges2
       integer, pointer :: indexT, indexS
+      real (kind=RKIND), dimension(:,:,:), pointer :: cellSumsT, cellSumsS, cellSums2, &
+         edgeSumsT, edgeSumsS, edgeSums2
+      real (kind=RKIND), dimension(:,:), pointer :: cellCensusT, cellCensusS, cellCensus2
+      real (kind=RKIND), dimension(:,:), allocatable :: colT, colS, col2
 
       real (kind=RKIND), dimension(:,:), allocatable :: sigma2, dRhodT, dRhodS
       real (kind=RKIND), dimension(:), allocatable :: local
@@ -466,7 +510,8 @@ contains
       real (kind=RKIND), dimension(nProcesses,nVertLevels) :: qT, qS, q2
       real (kind=RKIND) :: invH
       logical :: frazilOn
-      integer :: iCell, k, kMin, kMax, nBuffer, nProc, nThreads, iThread
+      integer :: iCell, k, kMin, kMax, nBuffer, nProc, nThreads, iThread, nSigma2
+      logical :: edgesDue
 
       nBuffer = bufferStart(nClasses+1) - 1
       nProc = 0
@@ -506,10 +551,21 @@ contains
          end if
       end if
 
+      nullify(cellSumsT, cellSumsS, cellSums2, edgeSumsT, edgeSumsS, edgeSums2, &
+              cellCensusT, cellCensusS, cellCensus2)
+      ! binned transports through edges are added with the tendencies
+      edgesDue = withTendencies .and. any(griddedOn)
+      if (griddedOn(iTemp)) call get_gridded(amPool, iTemp, cellCensus, cellSumsT, cellCensusT, edgeSumsT)
+      if (griddedOn(iSalt)) call get_gridded(amPool, iSalt, cellCensus, cellSumsS, cellCensusS, edgeSumsS)
+      if (griddedOn(iSigma2)) call get_gridded(amPool, iSigma2, cellCensus, cellSums2, cellCensus2, edgeSums2)
+
       if (classOn(iSigma2)) then
-         allocate(sigma2(nVertLevels,nCellsOwned), dRhodT(nVertLevels,nCellsOwned), &
-                  dRhodS(nVertLevels,nCellsOwned))
-         call compute_sigma2(activeTracers, indexT, indexS, sigma2, dRhodT, dRhodS)
+         ! on edges, sigma2 is needed in the upwind cell, which may be a halo cell
+         nSigma2 = nCellsOwned
+         if (edgesDue .and. griddedOn(iSigma2)) nSigma2 = nCellsHalo(1)
+         allocate(sigma2(nVertLevels,nSigma2), dRhodT(nVertLevels,nSigma2), &
+                  dRhodS(nVertLevels,nSigma2))
+         call compute_sigma2(nSigma2, activeTracers, indexT, indexS, sigma2, dRhodT, dRhodS)
       end if
 
       ! One buffer per thread, added in thread order afterwards: with a static
@@ -520,9 +576,12 @@ contains
       allocate(local(nBuffer), perThread(nBuffer, 0:nThreads-1))
       perThread(:,:) = 0.0_RKIND
 
-      !$omp parallel private(iThread)
+      !$omp parallel private(iThread, colT, colS, col2)
       iThread = 0
       !$ iThread = omp_get_thread_num()
+      if (griddedOn(iTemp))   allocate(colT(nSums, 0:nBins(iTemp)+1))
+      if (griddedOn(iSalt))   allocate(colS(nSums, 0:nBins(iSalt)+1))
+      if (griddedOn(iSigma2)) allocate(col2(nSums, 0:nBins(iSigma2)+1))
       !$omp do schedule(static) &
       !$omp    private(k, kMin, kMax, mass, source, frazil, qT, qS, q2, invH)
       do iCell = 1, nCellsOwned
@@ -592,24 +651,57 @@ contains
             end do
          end if
 
-         if (classOn(iTemp)) &
+         ! With gridded output each column is binned on its own first, so
+         ! that its sums can be kept too.
+         if (griddedOn(iTemp)) then
+            colT(:,:) = 0.0_RKIND
+            call bin_column(kMin, kMax, activeTracers(indexT,:,iCell), restingThickness(:,iCell), mass, source, &
+                            nProc, qT, nBins(iTemp), edgesT, colT)
+            call add_cell(nBins(iTemp), edgesT, colT, dtSum, cellCensus, perThread(bufferStart(iTemp),iThread), &
+                          cellSumsT(:,:,iCell), cellCensusT(:,iCell))
+         else if (classOn(iTemp)) then
             call bin_column(kMin, kMax, activeTracers(indexT,:,iCell), restingThickness(:,iCell), mass, source, &
                             nProc, qT, nBins(iTemp), edgesT, perThread(bufferStart(iTemp),iThread))
-         if (classOn(iSalt)) &
+         end if
+         if (griddedOn(iSalt)) then
+            colS(:,:) = 0.0_RKIND
+            call bin_column(kMin, kMax, activeTracers(indexS,:,iCell), restingThickness(:,iCell), mass, source, &
+                            nProc, qS, nBins(iSalt), edgesS, colS)
+            call add_cell(nBins(iSalt), edgesS, colS, dtSum, cellCensus, perThread(bufferStart(iSalt),iThread), &
+                          cellSumsS(:,:,iCell), cellCensusS(:,iCell))
+         else if (classOn(iSalt)) then
             call bin_column(kMin, kMax, activeTracers(indexS,:,iCell), restingThickness(:,iCell), mass, source, &
                             nProc, qS, nBins(iSalt), edgesS, perThread(bufferStart(iSalt),iThread))
+         end if
          if (classOn(iSigma2)) then
             if (withTendencies) then
                do k = kMin, kMax
                   q2(:,k) = dRhodT(k,iCell) * qT(:,k) + dRhodS(k,iCell) * qS(:,k)
                end do
             end if
-            call bin_column(kMin, kMax, sigma2(:,iCell), restingThickness(:,iCell), mass, source, &
-                            nProc, q2, nBins(iSigma2), edges2, perThread(bufferStart(iSigma2),iThread))
+            if (griddedOn(iSigma2)) then
+               col2(:,:) = 0.0_RKIND
+               call bin_column(kMin, kMax, sigma2(:,iCell), restingThickness(:,iCell), mass, source, &
+                               nProc, q2, nBins(iSigma2), edges2, col2)
+               call add_cell(nBins(iSigma2), edges2, col2, dtSum, cellCensus, &
+                             perThread(bufferStart(iSigma2),iThread), cellSums2(:,:,iCell), cellCensus2(:,iCell))
+            else
+               call bin_column(kMin, kMax, sigma2(:,iCell), restingThickness(:,iCell), mass, source, &
+                               nProc, q2, nBins(iSigma2), edges2, perThread(bufferStart(iSigma2),iThread))
+            end if
          end if
       end do
       !$omp end do
+      if (allocated(colT)) deallocate(colT)
+      if (allocated(colS)) deallocate(colS)
+      if (allocated(col2)) deallocate(col2)
       !$omp end parallel
+
+      if (edgesDue) then
+         if (.not. allocated(sigma2)) allocate(sigma2(1,1), dRhodT(1,1), dRhodS(1,1))
+         call bin_edges(activeTracers, indexT, indexS, restingThickness, sigma2, dRhodT, dRhodS, &
+                        edgesT, edgesS, edges2, dtSum, edgeSumsT, edgeSumsS, edgeSums2)
+      end if
 
       local(:) = perThread(:,0)
       do iThread = 1, nThreads - 1
@@ -656,19 +748,13 @@ contains
       real (kind=RKIND), dimension(nSums,0:n+1), intent(inout) :: sums
 
       real (kind=RKIND), dimension(nProcesses) :: q0, q1
-      real (kind=RKIND) :: factor, distance, c0, c1, sFrom, sTo, sEnd, s0, s1, part0, part1, value
+      real (kind=RKIND) :: factor, c0, c1, sFrom, sTo, sEnd, s0, s1, part0, part1, value
       integer :: k, kUp, kDn, iBin, iFirst, iLast, p
 
       do k = kMin, kMax
          kUp = max(k - 1, kMin)
          kDn = min(k + 1, kMax)
-         factor = 0.0_RKIND
-         if (linearProfile) then
-            distance = 0.0_RKIND
-            if (kUp < k) distance = distance + 0.5_RKIND * (weight(k) + weight(kUp))
-            if (kDn > k) distance = distance + 0.5_RKIND * (weight(k) + weight(kDn))
-            if (distance > 0.0_RKIND) factor = weight(k) / distance
-         end if
+         factor = slope_factor(kMin, kMax, k, weight)
 
          c1 = factor * (tracer(kDn) - tracer(kUp))
          c0 = tracer(k) - 0.5_RKIND * c1
@@ -709,6 +795,293 @@ contains
       end do
 
    end subroutine bin_column!}}}
+
+!***********************************************************************
+!
+!  function slope_factor
+!
+!> \brief   Slope of layer k per difference between its neighbours
+!> \author  Henri Drake
+!> \date    December 2026
+!> \details
+!>  w_k/(w_{k-1}/2 + w_k + w_{k+1}/2), one-sided in the first and last
+!>  layers, and zero for layer means.
+!
+!-----------------------------------------------------------------------
+
+   real (kind=RKIND) function slope_factor(kMin, kMax, k, weight)!{{{
+
+      integer, intent(in) :: kMin, kMax, k
+      real (kind=RKIND), dimension(:), intent(in) :: weight
+
+      real (kind=RKIND) :: distance
+      integer :: kUp, kDn
+
+      kUp = max(k - 1, kMin)
+      kDn = min(k + 1, kMax)
+      slope_factor = 0.0_RKIND
+      if (linearProfile) then
+         distance = 0.0_RKIND
+         if (kUp < k) distance = distance + 0.5_RKIND * (weight(k) + weight(kUp))
+         if (kDn > k) distance = distance + 0.5_RKIND * (weight(k) + weight(kDn))
+         if (distance > 0.0_RKIND) slope_factor = weight(k) / distance
+      end if
+
+   end function slope_factor!}}}
+
+!***********************************************************************
+!
+!  routine get_gridded
+!
+!> \brief   Pointers to the sums of each cell and edge of one class
+!> \author  Henri Drake
+!> \date    December 2026
+!
+!-----------------------------------------------------------------------
+
+   subroutine get_gridded(amPool, iClass, cellCensus, cellSums, censusCell, edgeSums)!{{{
+
+      type (mpas_pool_type), pointer :: amPool
+      integer, intent(in) :: iClass, cellCensus
+      real (kind=RKIND), dimension(:,:,:), pointer :: cellSums, edgeSums
+      real (kind=RKIND), dimension(:,:), pointer :: censusCell
+
+      character (len=StrKIND) :: prefix
+
+      prefix = 'wmt'//trim(className(iClass))
+      call mpas_pool_get_array(amPool, trim(prefix)//'CellSums', cellSums)
+      call mpas_pool_get_array(amPool, trim(prefix)//'EdgeSums', edgeSums)
+      ! written only when asked for; otherwise any array of the right shape
+      if (cellCensus == 2) then
+         call mpas_pool_get_array(amPool, trim(prefix)//'CellCensusEnd', censusCell)
+      else
+         call mpas_pool_get_array(amPool, trim(prefix)//'CellCensusStart', censusCell)
+      end if
+
+   end subroutine get_gridded!}}}
+
+!***********************************************************************
+!
+!  routine add_cell
+!
+!> \brief   Add the sums of one column to the totals and to its own sums
+!> \author  Henri Drake
+!> \date    December 2026
+!
+!-----------------------------------------------------------------------
+
+   subroutine add_cell(n, edges, column, dtSum, cellCensus, sums, cellSums, censusCell)!{{{
+
+      integer, intent(in) :: n
+      real (kind=RKIND), dimension(n+1), intent(in) :: edges
+      real (kind=RKIND), dimension(nSums,0:n+1), intent(in) :: column
+      real (kind=RKIND), intent(in) :: dtSum
+      integer, intent(in) :: cellCensus
+      real (kind=RKIND), dimension(nSums,0:n+1), intent(inout) :: sums, cellSums
+      real (kind=RKIND), dimension(0:n+1), intent(inout) :: censusCell
+
+      sums(:,:) = sums(:,:) + column(:,:)
+      if (dtSum > 0.0_RKIND) cellSums(:,:) = cellSums(:,:) + dtSum * column(:,:)
+      if (cellCensus > 0) call census(nSums, n, edges, column, sMass, sMassTracer, censusCell)
+
+   end subroutine add_cell!}}}
+
+!***********************************************************************
+!
+!  routine bin_edges
+!
+!> \brief   Add the binned transports through the edges of one step
+!> \author  Henri Drake
+!> \date    December 2026
+!> \details
+!>  For each layer of each owned edge, the mass carried through it in the
+!>  last thickness tendency of the step, and that mass times the tracer, by
+!>  bin.  The tracer of the layer varies as in the upwind cell (as in
+!>  bin_column), shifted so that its mean is what the advection scheme
+!>  carried: tracer transport over thickness transport.  For sigma2 the
+!>  shift is that of temperature and salinity times the derivatives of
+!>  sigma2 in the upwind cell.
+!
+!-----------------------------------------------------------------------
+
+   subroutine bin_edges(activeTracers, indexT, indexS, restingThickness, sigma2, dRhodT, dRhodS, &
+                        edgesT, edgesS, edges2, dtSum, edgeSumsT, edgeSumsS, edgeSums2)!{{{
+
+      real (kind=RKIND), dimension(:,:,:), intent(in) :: activeTracers
+      integer, intent(in) :: indexT, indexS
+      real (kind=RKIND), dimension(:,:), intent(in) :: restingThickness, sigma2, dRhodT, dRhodS
+      real (kind=RKIND), dimension(:), intent(in) :: edgesT, edgesS, edges2
+      real (kind=RKIND), intent(in) :: dtSum
+      real (kind=RKIND), dimension(:,:,:), pointer :: edgeSumsT, edgeSumsS, edgeSums2
+
+      real (kind=RKIND) :: flux, weight, factor, shiftT, shiftS, c0, c1
+      integer :: iEdge, k, up, kMin, kMax, kUp, kDn
+
+      !$omp parallel
+      !$omp do schedule(runtime) &
+      !$omp    private(k, flux, weight, factor, shiftT, shiftS, c0, c1, up, kMin, kMax, kUp, kDn)
+      do iEdge = 1, nEdgesOwned
+         do k = minLevelEdgeBot(iEdge), maxLevelEdgeTop(iEdge)
+            flux = layerThicknessHorizontalFlux(k,iEdge) * dvEdge(iEdge)
+            if (flux == 0.0_RKIND) cycle
+            if (flux > 0.0_RKIND) then
+               up = cellsOnEdge(1,iEdge)
+            else
+               up = cellsOnEdge(2,iEdge)
+            end if
+            kMin = minLevelCell(up)
+            kMax = maxLevelCell(up)
+            kUp = max(k - 1, kMin)
+            kDn = min(k + 1, kMax)
+            factor = slope_factor(kMin, kMax, k, restingThickness(:,up))
+            weight = dtSum * rho_sw * flux
+
+            ! value carried minus the mean of the upwind profile
+            shiftT = activeTracerHorizontalAdvectionEdgeTransport(indexT,k,iEdge) * dvEdge(iEdge) / flux &
+                   - activeTracers(indexT,k,up)
+            shiftS = activeTracerHorizontalAdvectionEdgeTransport(indexS,k,iEdge) * dvEdge(iEdge) / flux &
+                   - activeTracers(indexS,k,up)
+
+            if (griddedOn(iTemp)) then
+               c1 = factor * (activeTracers(indexT,kDn,up) - activeTracers(indexT,kUp,up))
+               c0 = activeTracers(indexT,k,up) + shiftT - 0.5_RKIND * c1
+               call bin_segment(c0, c1, weight, nBins(iTemp), edgesT, edgeSumsT(:,:,iEdge))
+            end if
+            if (griddedOn(iSalt)) then
+               c1 = factor * (activeTracers(indexS,kDn,up) - activeTracers(indexS,kUp,up))
+               c0 = activeTracers(indexS,k,up) + shiftS - 0.5_RKIND * c1
+               call bin_segment(c0, c1, weight, nBins(iSalt), edgesS, edgeSumsS(:,:,iEdge))
+            end if
+            if (griddedOn(iSigma2)) then
+               c1 = factor * (sigma2(kDn,up) - sigma2(kUp,up))
+               c0 = sigma2(k,up) + dRhodT(k,up) * shiftT + dRhodS(k,up) * shiftS - 0.5_RKIND * c1
+               call bin_segment(c0, c1, weight, nBins(iSigma2), edges2, edgeSums2(:,:,iEdge))
+            end if
+         end do
+      end do
+      !$omp end do
+      !$omp end parallel
+
+   end subroutine bin_edges!}}}
+
+!***********************************************************************
+!
+!  routine bin_segment
+!
+!> \brief   Add weight times the mass fraction and mean of c0 + c1*s by bin
+!> \author  Henri Drake
+!> \date    December 2026
+!> \details
+!>  As in bin_column, for one linear profile on s from 0 to 1.
+!
+!-----------------------------------------------------------------------
+
+   subroutine bin_segment(c0, c1, weight, n, edges, sums)!{{{
+
+      real (kind=RKIND), intent(in) :: c0, c1, weight
+      integer, intent(in) :: n
+      real (kind=RKIND), dimension(n+1), intent(in) :: edges
+      real (kind=RKIND), dimension(nEdgeSums,0:n+1), intent(inout) :: sums
+
+      real (kind=RKIND) :: sFrom, sTo, sEnd, s0, s1, part0, part1
+      integer :: iBin, iFirst, iLast
+
+      iFirst = find_bin(n, edges, min(c0, c0 + c1))
+      iLast  = find_bin(n, edges, max(c0, c0 + c1))
+      if (c1 >= 0.0_RKIND) then
+         sFrom = 0.0_RKIND
+         sEnd  = 1.0_RKIND
+      else
+         sFrom = 1.0_RKIND
+         sEnd  = 0.0_RKIND
+      end if
+      do iBin = iFirst, iLast
+         sTo = sEnd
+         if (iBin < iLast) sTo = min(max((edges(iBin+1) - c0) / c1, 0.0_RKIND), 1.0_RKIND)
+         s0 = min(sFrom, sTo)
+         s1 = max(sFrom, sTo)
+         part0 = s1 - s0
+         part1 = 0.5_RKIND * (s1 - s0) * (s1 + s0)
+         sums(eMass,iBin)       = sums(eMass,iBin)       + weight * part0
+         sums(eMassTracer,iBin) = sums(eMassTracer,iBin) + weight * (c0 * part0 + c1 * part1)
+         sFrom = sTo
+      end do
+
+   end subroutine bin_segment!}}}
+
+!***********************************************************************
+!
+!  routine gridded_means
+!
+!> \brief   Interval means of the budget of every cell and edge
+!> \author  Henri Drake
+!> \date    December 2026
+!> \details
+!>  As for the global budget, cell by cell.  The census at the end was set
+!>  by bin_step.
+!
+!-----------------------------------------------------------------------
+
+   subroutine gridded_means(amPool, iClass, seconds)!{{{
+
+      type (mpas_pool_type), pointer :: amPool
+      integer, intent(in) :: iClass
+      real (kind=RKIND), intent(in) :: seconds
+
+      real (kind=RKIND), dimension(:), pointer :: edges
+      real (kind=RKIND), dimension(:,:), pointer :: censusStart, censusEnd, mass, massTransport, censusTransport
+      real (kind=RKIND), dimension(:,:,:), pointer :: cellSums, edgeSums, terms
+      real (kind=RKIND), dimension(:), allocatable :: mean
+      integer, dimension(nTerms) :: indexTerm
+      integer, pointer :: indexPointer
+      integer :: n, iCell, iEdge, iTerm, iProc
+      character (len=StrKIND) :: prefix
+
+      n = nBins(iClass)
+      prefix = 'wmt'//trim(className(iClass))
+      call mpas_pool_get_array(amPool, trim(prefix)//'Edges', edges)
+      call mpas_pool_get_array(amPool, trim(prefix)//'CellSums', cellSums)
+      call mpas_pool_get_array(amPool, trim(prefix)//'CellCensusStart', censusStart)
+      call mpas_pool_get_array(amPool, trim(prefix)//'CellCensusEnd', censusEnd)
+      call mpas_pool_get_array(amPool, trim(prefix)//'CellMass', mass)
+      call mpas_pool_get_array(amPool, trim(prefix)//'CellTerms', terms)
+      call mpas_pool_get_array(amPool, trim(prefix)//'EdgeSums', edgeSums)
+      call mpas_pool_get_array(amPool, trim(prefix)//'EdgeMassTransport', massTransport)
+      call mpas_pool_get_array(amPool, trim(prefix)//'EdgeCensusTransport', censusTransport)
+      do iTerm = 1, nTerms
+         call mpas_pool_get_dimension(amPool, 'index_'//trim(prefix)//'Cell'//trim(termName(iTerm)), indexPointer)
+         indexTerm(iTerm) = indexPointer
+      end do
+
+      !$omp parallel private(mean)
+      allocate(mean(0:n+1))
+      !$omp do schedule(runtime) private(iTerm, iProc)
+      do iCell = 1, nCellsOwned
+         mass(:,iCell) = cellSums(sMass,:,iCell) / seconds
+         do iProc = 1, nProcesses
+            terms(indexTerm(iProc),:,iCell) = cellSums(sProcess+iProc,:,iCell) / seconds
+         end do
+         call census(nSums, n, edges, cellSums(:,:,iCell), sSource, sSourceTracer, mean)
+         terms(indexTerm(tSource),:,iCell) = mean(:) / seconds
+         terms(indexTerm(tCensus),:,iCell) = (censusEnd(:,iCell) - censusStart(:,iCell)) / seconds
+         mean(:) = terms(indexTerm(tCensus),:,iCell) - terms(indexTerm(tSource),:,iCell)
+         do iTerm = 1, nPhysical
+            mean(:) = mean(:) - terms(indexTerm(physical(iTerm)),:,iCell)
+         end do
+         terms(indexTerm(tRemainder),:,iCell) = mean(:)
+      end do
+      !$omp end do
+      !$omp do schedule(runtime)
+      do iEdge = 1, nEdgesOwned
+         massTransport(:,iEdge) = edgeSums(eMass,:,iEdge) / seconds
+         call census(nEdgeSums, n, edges, edgeSums(:,:,iEdge), eMass, eMassTracer, mean)
+         censusTransport(:,iEdge) = mean(:) / seconds
+      end do
+      !$omp end do
+      deallocate(mean)
+      !$omp end parallel
+
+   end subroutine gridded_means!}}}
 
 !***********************************************************************
 !
@@ -758,11 +1131,12 @@ contains
 !
 !-----------------------------------------------------------------------
 
-   subroutine census(n, edges, sums, iMass, iMassTracer, c)!{{{
+   subroutine census(nS, n, edges, sums, iMass, iMassTracer, c)!{{{
 
+      integer, intent(in) :: nS                  !< Input: number of sums per bin
       integer, intent(in) :: n                   !< Input: number of finite bins
       real (kind=RKIND), dimension(n+1), intent(in) :: edges
-      real (kind=RKIND), dimension(nSums,0:n+1), intent(in) :: sums
+      real (kind=RKIND), dimension(nS,0:n+1), intent(in) :: sums
       integer, intent(in) :: iMass, iMassTracer  !< Input: which sums to use
       real (kind=RKIND), dimension(0:n+1), intent(out) :: c
 
@@ -824,8 +1198,9 @@ contains
 !
 !-----------------------------------------------------------------------
 
-   subroutine compute_sigma2(activeTracers, indexT, indexS, sigma2, dRhodT, dRhodS)!{{{
+   subroutine compute_sigma2(nCompute, activeTracers, indexT, indexS, sigma2, dRhodT, dRhodS)!{{{
 
+      integer, intent(in) :: nCompute    !< Input: number of cells, from the first
       real (kind=RKIND), dimension(:,:,:), intent(in) :: activeTracers
       integer, intent(in) :: indexT, indexS
       real (kind=RKIND), dimension(:,:), intent(out) :: &
@@ -837,7 +1212,7 @@ contains
       real (kind=RKIND) :: depth, pressure, slope, tMin, tMax, sMin, sMax
       integer :: i, iCell, k, err
 
-      allocate(zRef(nVertLevels,nCellsOwned), surfaceValue(size(activeTracers,1),nCellsOwned))
+      allocate(zRef(nVertLevels,nCompute), surfaceValue(size(activeTracers,1),nCompute))
       surfaceValue(:,:) = 0.0_RKIND ! used only for surface displacement
 
       ! Range in which the routines use T and S: outside it they use the
@@ -849,7 +1224,7 @@ contains
       sMax =  huge(1.0_RKIND)
       select case (trim(config_eos_type))
       case ('linear')
-         call ocn_equation_of_state_linear_density(nVertLevels, nCellsOwned, 0, 'relative', &
+         call ocn_equation_of_state_linear_density(nVertLevels, nCompute, 0, 'relative', &
                   indexT, indexS, activeTracers, sigma2, err, dRhodT, dRhodS, surfaceValue)
       case ('jm')
          ! Invert the pressure formula of ocn_equation_of_state_jm_density
@@ -867,7 +1242,7 @@ contains
          tMax = 40.0_RKIND
          sMin =  0.0_RKIND
          sMax = 42.0_RKIND
-         call ocn_equation_of_state_jm_density(nVertLevels, nCellsOwned, 0, 'relative', &
+         call ocn_equation_of_state_jm_density(nVertLevels, nCompute, 0, 'relative', &
                   indexT, indexS, activeTracers, zRef, minLevelCell, maxLevelCell, sigma2, err, &
                   dRhodT, dRhodS, surfaceValue)
       case ('wright')
@@ -876,7 +1251,7 @@ contains
          tMax = 30.0_RKIND
          sMin = 28.0_RKIND
          sMax = 38.0_RKIND
-         call ocn_equation_of_state_wright_density(nVertLevels, nCellsOwned, 0, 'relative', &
+         call ocn_equation_of_state_wright_density(nVertLevels, nCompute, 0, 'relative', &
                   indexT, indexS, activeTracers, zRef, maxLevelCell, sigma2, err, &
                   dRhodT, dRhodS, surfaceValue)
       case default
@@ -888,7 +1263,7 @@ contains
       ! tendencies must use it to match the change of the binned census.
       !$omp parallel
       !$omp do schedule(runtime) private(k)
-      do iCell = 1, nCellsOwned
+      do iCell = 1, nCompute
          do k = 1, nVertLevels
             dRhodT(k,iCell) = -sigma2(k,iCell) * dRhodT(k,iCell)
             dRhodS(k,iCell) =  sigma2(k,iCell) * dRhodS(k,iCell)

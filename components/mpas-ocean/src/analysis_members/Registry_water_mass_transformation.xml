@@ -32,6 +32,9 @@
 		<dim name="nWmtSums" definition="13"
 			description="Number of binned sums accumulated by the waterMassTransformation analysis member."
 		/>
+		<dim name="nWmtEdgeSums" definition="2"
+			description="Number of binned sums accumulated on each edge by the waterMassTransformation analysis member: mass and mass times tracer transported."
+		/>
 	</dims>
 	<nml_record name="AM_waterMassTransformation" mode="forward">
 		<nml_option name="config_AM_waterMassTransformation_enable" type="logical" default_value=".false."
@@ -122,9 +125,24 @@
 			description="Text file with the nSigma2Bins+1 Sigma2 bin edges, increasing, separated by spaces or new lines. If given, minSigma2 and maxSigma2 are ignored."
 			possible_values="'none' or path to a file"
 		/>
+		<nml_option name="config_AM_waterMassTransformation_gridded_temperature" type="logical" default_value=".false."
+			description="If true (and temperature classes are on), also keep the Temperature budget of every cell, and the binned mass and census transports through every edge, for output in the gridded stream."
+			possible_values=".true. or .false."
+		/>
+		<nml_option name="config_AM_waterMassTransformation_gridded_salinity" type="logical" default_value=".false."
+			description="If true (and salinity classes are on), also keep the Salinity budget of every cell, and the binned mass and census transports through every edge, for output in the gridded stream."
+			possible_values=".true. or .false."
+		/>
+		<nml_option name="config_AM_waterMassTransformation_gridded_sigma2" type="logical" default_value=".false."
+			description="If true (and sigma2 classes are on), also keep the Sigma2 budget of every cell, and the binned mass and census transports through every edge, for output in the gridded stream."
+			possible_values=".true. or .false."
+		/>
 	</nml_record>
 	<packages>
 		<package name="waterMassTransformationAMPKG" description="This package includes variables required for the waterMassTransformation analysis member."/>
+		<package name="waterMassTransformationGriddedTemperatureAMPKG" description="Gridded Temperature fields of the waterMassTransformation analysis member."/>
+		<package name="waterMassTransformationGriddedSalinityAMPKG" description="Gridded Salinity fields of the waterMassTransformation analysis member."/>
+		<package name="waterMassTransformationGriddedSigma2AMPKG" description="Gridded Sigma2 fields of the waterMassTransformation analysis member."/>
 	</packages>
 	<var_struct name="waterMassTransformationAM" time_levs="1" packages="waterMassTransformationAMPKG">
 		<var name="wmtNewInterval" type="integer" dimensions="" default_value="1"
@@ -292,6 +310,183 @@
 		<var name="wmtSigma2Sums" type="real" dimensions="nWmtSums nWmtSigma2BinsP2 nWmtRegions Time" units="various"
 			description="Sigma2 classes: binned mass, mass times tracer, mass source, mass source times tracer and process tendencies, integrated in time over the interval so far"
 		/>
+		<var name="wmtTemperatureCellSums" type="real" dimensions="nWmtSums nWmtTemperatureBinsP2 nCells Time" units="various" packages="waterMassTransformationGriddedTemperatureAMPKG"
+			description="Temperature classes: binned sums of each cell, accumulated over the interval (restart)"
+		/>
+		<var name="wmtTemperatureCellCensusStart" type="real" dimensions="nWmtTemperatureBinsP2 nCells Time" units="kg C" packages="waterMassTransformationGriddedTemperatureAMPKG"
+			description="Temperature classes: census of each cell at the start of the interval"
+		/>
+		<var name="wmtTemperatureCellCensusEnd" type="real" dimensions="nWmtTemperatureBinsP2 nCells Time" units="kg C" packages="waterMassTransformationGriddedTemperatureAMPKG"
+			description="Temperature classes: census of each cell at the end of the interval"
+		/>
+		<var name="wmtTemperatureCellMass" type="real" dimensions="nWmtTemperatureBinsP2 nCells Time" units="kg" packages="waterMassTransformationGriddedTemperatureAMPKG"
+			description="Temperature classes: mean mass of each cell in each bin over the interval"
+		/>
+		<var_array name="wmtTemperatureCellTerms" type="real" dimensions="nWmtTemperatureBinsP2 nCells Time" packages="waterMassTransformationGriddedTemperatureAMPKG">
+			<var name="wmtTemperatureCellHorAdvection" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: HorAdvection, as wmtTemperatureHorAdvection. Summed over all cells it is wmtTemperatureHorAdvection."
+			/>
+			<var name="wmtTemperatureCellVertAdvection" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: VertAdvection, as wmtTemperatureVertAdvection. Summed over all cells it is wmtTemperatureVertAdvection."
+			/>
+			<var name="wmtTemperatureCellHorMix" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: HorMix, as wmtTemperatureHorMix. Summed over all cells it is wmtTemperatureHorMix."
+			/>
+			<var name="wmtTemperatureCellVertMix" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: VertMix, as wmtTemperatureVertMix. Summed over all cells it is wmtTemperatureVertMix."
+			/>
+			<var name="wmtTemperatureCellNonLocal" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: NonLocal, as wmtTemperatureNonLocal. Summed over all cells it is wmtTemperatureNonLocal."
+			/>
+			<var name="wmtTemperatureCellSurfaceFlux" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: SurfaceFlux, as wmtTemperatureSurfaceFlux. Summed over all cells it is wmtTemperatureSurfaceFlux."
+			/>
+			<var name="wmtTemperatureCellSurfaceFluxUndiluted" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: SurfaceFluxUndiluted, as wmtTemperatureSurfaceFluxUndiluted. Summed over all cells it is wmtTemperatureSurfaceFluxUndiluted."
+			/>
+			<var name="wmtTemperatureCellShortWave" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: ShortWave, as wmtTemperatureShortWave. Summed over all cells it is wmtTemperatureShortWave."
+			/>
+			<var name="wmtTemperatureCellFrazil" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: Frazil, as wmtTemperatureFrazil. Summed over all cells it is wmtTemperatureFrazil."
+			/>
+			<var name="wmtTemperatureCellMassSource" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: MassSource, as wmtTemperatureMassSource. Summed over all cells it is wmtTemperatureMassSource."
+			/>
+			<var name="wmtTemperatureCellCensus" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: Census, as wmtTemperatureCensus. Summed over all cells it is wmtTemperatureCensus."
+			/>
+			<var name="wmtTemperatureCellRemainder" array_group="wmtTemperatureCellGroup" units="kg C s^-1"
+				description="Temperature class budget of each cell, integrated across each bin: Remainder, as wmtTemperatureRemainder. Summed over all cells it is wmtTemperatureRemainder."
+			/>
+		</var_array>
+		<var name="wmtTemperatureEdgeSums" type="real" dimensions="nWmtEdgeSums nWmtTemperatureBinsP2 nEdges Time" units="various" packages="waterMassTransformationGriddedTemperatureAMPKG"
+			description="Temperature classes: binned mass and mass times temperature carried through each edge, accumulated over the interval (restart)"
+		/>
+		<var name="wmtTemperatureEdgeMassTransport" type="real" dimensions="nWmtTemperatureBinsP2 nEdges Time" units="kg s^-1" packages="waterMassTransformationGriddedTemperatureAMPKG"
+			description="Temperature classes: mean mass transport through each edge in each bin, positive from cellsOnEdge(1) to cellsOnEdge(2). The layer's temperature varies as the profile of the upwind cell, shifted to the value carried by the advection scheme."
+		/>
+		<var name="wmtTemperatureEdgeCensusTransport" type="real" dimensions="nWmtTemperatureBinsP2 nEdges Time" units="kg C s^-1" packages="waterMassTransformationGriddedTemperatureAMPKG"
+			description="Temperature classes: mean census carried through each edge in each bin, positive from cellsOnEdge(1) to cellsOnEdge(2). The census of a set of cells changes by its processes and mass source, minus the census carried out through its boundary edges, plus its remainder."
+		/>
+		<var name="wmtSalinityCellSums" type="real" dimensions="nWmtSums nWmtSalinityBinsP2 nCells Time" units="various" packages="waterMassTransformationGriddedSalinityAMPKG"
+			description="Salinity classes: binned sums of each cell, accumulated over the interval (restart)"
+		/>
+		<var name="wmtSalinityCellCensusStart" type="real" dimensions="nWmtSalinityBinsP2 nCells Time" units="kg 1.e-3" packages="waterMassTransformationGriddedSalinityAMPKG"
+			description="Salinity classes: census of each cell at the start of the interval"
+		/>
+		<var name="wmtSalinityCellCensusEnd" type="real" dimensions="nWmtSalinityBinsP2 nCells Time" units="kg 1.e-3" packages="waterMassTransformationGriddedSalinityAMPKG"
+			description="Salinity classes: census of each cell at the end of the interval"
+		/>
+		<var name="wmtSalinityCellMass" type="real" dimensions="nWmtSalinityBinsP2 nCells Time" units="kg" packages="waterMassTransformationGriddedSalinityAMPKG"
+			description="Salinity classes: mean mass of each cell in each bin over the interval"
+		/>
+		<var_array name="wmtSalinityCellTerms" type="real" dimensions="nWmtSalinityBinsP2 nCells Time" packages="waterMassTransformationGriddedSalinityAMPKG">
+			<var name="wmtSalinityCellHorAdvection" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: HorAdvection, as wmtSalinityHorAdvection. Summed over all cells it is wmtSalinityHorAdvection."
+			/>
+			<var name="wmtSalinityCellVertAdvection" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: VertAdvection, as wmtSalinityVertAdvection. Summed over all cells it is wmtSalinityVertAdvection."
+			/>
+			<var name="wmtSalinityCellHorMix" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: HorMix, as wmtSalinityHorMix. Summed over all cells it is wmtSalinityHorMix."
+			/>
+			<var name="wmtSalinityCellVertMix" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: VertMix, as wmtSalinityVertMix. Summed over all cells it is wmtSalinityVertMix."
+			/>
+			<var name="wmtSalinityCellNonLocal" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: NonLocal, as wmtSalinityNonLocal. Summed over all cells it is wmtSalinityNonLocal."
+			/>
+			<var name="wmtSalinityCellSurfaceFlux" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: SurfaceFlux, as wmtSalinitySurfaceFlux. Summed over all cells it is wmtSalinitySurfaceFlux."
+			/>
+			<var name="wmtSalinityCellSurfaceFluxUndiluted" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: SurfaceFluxUndiluted, as wmtSalinitySurfaceFluxUndiluted. Summed over all cells it is wmtSalinitySurfaceFluxUndiluted."
+			/>
+			<var name="wmtSalinityCellShortWave" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: ShortWave, as wmtSalinityShortWave. Summed over all cells it is wmtSalinityShortWave."
+			/>
+			<var name="wmtSalinityCellFrazil" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: Frazil, as wmtSalinityFrazil. Summed over all cells it is wmtSalinityFrazil."
+			/>
+			<var name="wmtSalinityCellMassSource" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: MassSource, as wmtSalinityMassSource. Summed over all cells it is wmtSalinityMassSource."
+			/>
+			<var name="wmtSalinityCellCensus" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: Census, as wmtSalinityCensus. Summed over all cells it is wmtSalinityCensus."
+			/>
+			<var name="wmtSalinityCellRemainder" array_group="wmtSalinityCellGroup" units="kg 1.e-3 s^-1"
+				description="Salinity class budget of each cell, integrated across each bin: Remainder, as wmtSalinityRemainder. Summed over all cells it is wmtSalinityRemainder."
+			/>
+		</var_array>
+		<var name="wmtSalinityEdgeSums" type="real" dimensions="nWmtEdgeSums nWmtSalinityBinsP2 nEdges Time" units="various" packages="waterMassTransformationGriddedSalinityAMPKG"
+			description="Salinity classes: binned mass and mass times salinity carried through each edge, accumulated over the interval (restart)"
+		/>
+		<var name="wmtSalinityEdgeMassTransport" type="real" dimensions="nWmtSalinityBinsP2 nEdges Time" units="kg s^-1" packages="waterMassTransformationGriddedSalinityAMPKG"
+			description="Salinity classes: mean mass transport through each edge in each bin, positive from cellsOnEdge(1) to cellsOnEdge(2). The layer's salinity varies as the profile of the upwind cell, shifted to the value carried by the advection scheme."
+		/>
+		<var name="wmtSalinityEdgeCensusTransport" type="real" dimensions="nWmtSalinityBinsP2 nEdges Time" units="kg 1.e-3 s^-1" packages="waterMassTransformationGriddedSalinityAMPKG"
+			description="Salinity classes: mean census carried through each edge in each bin, positive from cellsOnEdge(1) to cellsOnEdge(2). The census of a set of cells changes by its processes and mass source, minus the census carried out through its boundary edges, plus its remainder."
+		/>
+		<var name="wmtSigma2CellSums" type="real" dimensions="nWmtSums nWmtSigma2BinsP2 nCells Time" units="various" packages="waterMassTransformationGriddedSigma2AMPKG"
+			description="Sigma2 classes: binned sums of each cell, accumulated over the interval (restart)"
+		/>
+		<var name="wmtSigma2CellCensusStart" type="real" dimensions="nWmtSigma2BinsP2 nCells Time" units="kg kg m^-3" packages="waterMassTransformationGriddedSigma2AMPKG"
+			description="Sigma2 classes: census of each cell at the start of the interval"
+		/>
+		<var name="wmtSigma2CellCensusEnd" type="real" dimensions="nWmtSigma2BinsP2 nCells Time" units="kg kg m^-3" packages="waterMassTransformationGriddedSigma2AMPKG"
+			description="Sigma2 classes: census of each cell at the end of the interval"
+		/>
+		<var name="wmtSigma2CellMass" type="real" dimensions="nWmtSigma2BinsP2 nCells Time" units="kg" packages="waterMassTransformationGriddedSigma2AMPKG"
+			description="Sigma2 classes: mean mass of each cell in each bin over the interval"
+		/>
+		<var_array name="wmtSigma2CellTerms" type="real" dimensions="nWmtSigma2BinsP2 nCells Time" packages="waterMassTransformationGriddedSigma2AMPKG">
+			<var name="wmtSigma2CellHorAdvection" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: HorAdvection, as wmtSigma2HorAdvection. Summed over all cells it is wmtSigma2HorAdvection."
+			/>
+			<var name="wmtSigma2CellVertAdvection" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: VertAdvection, as wmtSigma2VertAdvection. Summed over all cells it is wmtSigma2VertAdvection."
+			/>
+			<var name="wmtSigma2CellHorMix" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: HorMix, as wmtSigma2HorMix. Summed over all cells it is wmtSigma2HorMix."
+			/>
+			<var name="wmtSigma2CellVertMix" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: VertMix, as wmtSigma2VertMix. Summed over all cells it is wmtSigma2VertMix."
+			/>
+			<var name="wmtSigma2CellNonLocal" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: NonLocal, as wmtSigma2NonLocal. Summed over all cells it is wmtSigma2NonLocal."
+			/>
+			<var name="wmtSigma2CellSurfaceFlux" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: SurfaceFlux, as wmtSigma2SurfaceFlux. Summed over all cells it is wmtSigma2SurfaceFlux."
+			/>
+			<var name="wmtSigma2CellSurfaceFluxUndiluted" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: SurfaceFluxUndiluted, as wmtSigma2SurfaceFluxUndiluted. Summed over all cells it is wmtSigma2SurfaceFluxUndiluted."
+			/>
+			<var name="wmtSigma2CellShortWave" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: ShortWave, as wmtSigma2ShortWave. Summed over all cells it is wmtSigma2ShortWave."
+			/>
+			<var name="wmtSigma2CellFrazil" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: Frazil, as wmtSigma2Frazil. Summed over all cells it is wmtSigma2Frazil."
+			/>
+			<var name="wmtSigma2CellMassSource" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: MassSource, as wmtSigma2MassSource. Summed over all cells it is wmtSigma2MassSource."
+			/>
+			<var name="wmtSigma2CellCensus" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: Census, as wmtSigma2Census. Summed over all cells it is wmtSigma2Census."
+			/>
+			<var name="wmtSigma2CellRemainder" array_group="wmtSigma2CellGroup" units="kg kg m^-3 s^-1"
+				description="Sigma2 class budget of each cell, integrated across each bin: Remainder, as wmtSigma2Remainder. Summed over all cells it is wmtSigma2Remainder."
+			/>
+		</var_array>
+		<var name="wmtSigma2EdgeSums" type="real" dimensions="nWmtEdgeSums nWmtSigma2BinsP2 nEdges Time" units="various" packages="waterMassTransformationGriddedSigma2AMPKG"
+			description="Sigma2 classes: binned mass and mass times sigma2 carried through each edge, accumulated over the interval (restart)"
+		/>
+		<var name="wmtSigma2EdgeMassTransport" type="real" dimensions="nWmtSigma2BinsP2 nEdges Time" units="kg s^-1" packages="waterMassTransformationGriddedSigma2AMPKG"
+			description="Sigma2 classes: mean mass transport through each edge in each bin, positive from cellsOnEdge(1) to cellsOnEdge(2). The layer's sigma2 varies as the profile of the upwind cell, shifted to the value carried by the advection scheme."
+		/>
+		<var name="wmtSigma2EdgeCensusTransport" type="real" dimensions="nWmtSigma2BinsP2 nEdges Time" units="kg kg m^-3 s^-1" packages="waterMassTransformationGriddedSigma2AMPKG"
+			description="Sigma2 classes: mean census carried through each edge in each bin, positive from cellsOnEdge(1) to cellsOnEdge(2). The census of a set of cells changes by its processes and mass source, minus the census carried out through its boundary edges, plus its remainder."
+		/>
 	</var_struct>
 	<streams>
 		<stream name="waterMassTransformationOutput" type="output"
@@ -322,6 +517,39 @@
 			<var_array name="wmtSalinityTerms"/>
 			<var_array name="wmtSigma2Terms"/>
 		</stream>
+		<stream name="waterMassTransformationGriddedOutput" type="output"
+				mode="forward"
+				filename_template="analysis_members/waterMassTransformationGridded.$Y-$M-$D_$h.$m.$s.nc"
+				filename_interval="output_interval"
+				output_interval="stream:waterMassTransformationOutput:output_interval"
+				reference_time="0001-01-01_00:00:00"
+				packages="waterMassTransformationAMPKG"
+				clobber_mode="truncate"
+				runtime_format="single_file">
+			<var name="xtime"/>
+			<var name="wmtIntervalSeconds"/>
+			<var name="wmtTemperatureEdges"/>
+			<var name="wmtTemperatureCellMass"/>
+			<var name="wmtTemperatureCellCensusStart"/>
+			<var name="wmtTemperatureCellCensusEnd"/>
+			<var_array name="wmtTemperatureCellTerms"/>
+			<var name="wmtTemperatureEdgeMassTransport"/>
+			<var name="wmtTemperatureEdgeCensusTransport"/>
+			<var name="wmtSalinityEdges"/>
+			<var name="wmtSalinityCellMass"/>
+			<var name="wmtSalinityCellCensusStart"/>
+			<var name="wmtSalinityCellCensusEnd"/>
+			<var_array name="wmtSalinityCellTerms"/>
+			<var name="wmtSalinityEdgeMassTransport"/>
+			<var name="wmtSalinityEdgeCensusTransport"/>
+			<var name="wmtSigma2Edges"/>
+			<var name="wmtSigma2CellMass"/>
+			<var name="wmtSigma2CellCensusStart"/>
+			<var name="wmtSigma2CellCensusEnd"/>
+			<var_array name="wmtSigma2CellTerms"/>
+			<var name="wmtSigma2EdgeMassTransport"/>
+			<var name="wmtSigma2EdgeCensusTransport"/>
+		</stream>
 		<stream name="waterMassTransformationRestart"
 				type="input;output"
 				mode="forward"
@@ -343,5 +571,14 @@
 			<var name="wmtSalinityCensusStart"/>
 			<var name="wmtSigma2Sums"/>
 			<var name="wmtSigma2CensusStart"/>
+			<var name="wmtTemperatureCellSums"/>
+			<var name="wmtTemperatureCellCensusStart"/>
+			<var name="wmtTemperatureEdgeSums"/>
+			<var name="wmtSalinityCellSums"/>
+			<var name="wmtSalinityCellCensusStart"/>
+			<var name="wmtSalinityEdgeSums"/>
+			<var name="wmtSigma2CellSums"/>
+			<var name="wmtSigma2CellCensusStart"/>
+			<var name="wmtSigma2EdgeSums"/>
 		</stream>
 	</streams>

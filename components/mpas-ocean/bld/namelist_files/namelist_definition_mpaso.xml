@@ -7039,6 +7039,30 @@ Valid values: .true. or .false.
 Default: Defined in namelist_defaults.xml
 </entry>
 
+<entry id="config_AM_waterMassTransformation_gridded_temperature" type="logical"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+If true (and temperature classes are on), also keep the temperature budget of every cell, and the binned mass and census transports through every edge, for output in the gridded stream.
+
+Valid values: .true. or .false.
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_gridded_salinity" type="logical"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+If true (and salinity classes are on), also keep the salinity budget of every cell, and the binned mass and census transports through every edge, for output in the gridded stream.
+
+Valid values: .true. or .false.
+Default: Defined in namelist_defaults.xml
+</entry>
+
+<entry id="config_AM_waterMassTransformation_gridded_sigma2" type="logical"
+	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
+If true (and sigma2 classes are on), also keep the sigma2 budget of every cell, and the binned mass and census transports through every edge, for output in the gridded stream.
+
+Valid values: .true. or .false.
+Default: Defined in namelist_defaults.xml
+</entry>
+
 <entry id="config_AM_waterMassTransformation_nTemperatureBins" type="integer"
 	category="AM_waterMassTransformation" group="AM_waterMassTransformation">
 Number of Temperature bins. One open-ended bin is added at each end.

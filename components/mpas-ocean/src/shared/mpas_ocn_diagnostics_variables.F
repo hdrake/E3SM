@@ -166,6 +166,8 @@ module ocn_diagnostics_variables
    real (kind=RKIND), dimension(:,:,:), pointer :: activeTracerSurfaceFluxTendency
    real (kind=RKIND), dimension(:,:,:), pointer :: activeTracerNonLocalTendency
    real (kind=RKIND), dimension(:,:,:), pointer :: activeTracerHorMixTendency
+   real (kind=RKIND), dimension(:,:), pointer :: layerThicknessHorizontalFlux
+   real (kind=RKIND), dimension(:,:,:), pointer :: activeTracerHorizontalAdvectionEdgeTransport
    real (kind=RKIND), dimension(:,:), pointer :: temperatureShortWaveTendency
    real (kind=RKIND), dimension(:), pointer :: RediKappa
 
@@ -347,6 +349,12 @@ contains
          call mpas_pool_get_array(diagnosticsPool, &
                   'activeTracerHorizontalAdvectionEdgeFlux', &
                    activeTracerHorizontalAdvectionEdgeFlux)
+         call mpas_pool_get_array(diagnosticsPool, &
+                  'layerThicknessHorizontalFlux', &
+                   layerThicknessHorizontalFlux)
+         call mpas_pool_get_array(diagnosticsPool, &
+                  'activeTracerHorizontalAdvectionEdgeTransport', &
+                   activeTracerHorizontalAdvectionEdgeTransport)
          call mpas_pool_get_array(diagnosticsPool, &
                   'activeTracerHorizontalAdvectionTendency', &
                    activeTracerHorizontalAdvectionTendency)
@@ -925,7 +933,8 @@ contains
          !$acc                   activeTracerVerticalAdvectionTopFlux,    &
          !$acc                   activeTracerVerticalAdvectionTendency,   &
          !$acc                   activeTracerHorizontalAdvectionTendency, &
-         !$acc                   activeTracerHorizontalAdvectionEdgeFlux  &
+         !$acc                   activeTracerHorizontalAdvectionEdgeFlux, &
+         !$acc                   activeTracerHorizontalAdvectionEdgeTransport &
          !$acc                   )
       end if
       if ( config_use_activeTracers_surface_restoring ) then
@@ -1191,7 +1200,8 @@ contains
          !$acc                   activeTracerVerticalAdvectionTopFlux,    &
          !$acc                   activeTracerVerticalAdvectionTendency,   &
          !$acc                   activeTracerHorizontalAdvectionTendency, &
-         !$acc                   activeTracerHorizontalAdvectionEdgeFlux  &
+         !$acc                   activeTracerHorizontalAdvectionEdgeFlux, &
+         !$acc                   activeTracerHorizontalAdvectionEdgeTransport &
          !$acc                   )
       end if
       if ( config_use_activeTracers_surface_restoring ) then
@@ -1393,6 +1403,7 @@ contains
          nullify(gradDensityEddy)
       end if
       if ( config_compute_active_tracer_budgets ) then
+         nullify(layerThicknessHorizontalFlux, activeTracerHorizontalAdvectionEdgeTransport)
          nullify(activeTracerHorMixTendency,              &
                  activeTracerVertMixTendency,             &
                  temperatureShortWaveTendency,            &

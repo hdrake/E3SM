@@ -1448,5 +1448,8 @@
 <config_AM_waterMassTransformation_minSigma2>0.0</config_AM_waterMassTransformation_minSigma2>
 <config_AM_waterMassTransformation_maxSigma2>40.0</config_AM_waterMassTransformation_maxSigma2>
 <config_AM_waterMassTransformation_edges_file_Sigma2>'none'</config_AM_waterMassTransformation_edges_file_Sigma2>
+<config_AM_waterMassTransformation_gridded_temperature>.false.</config_AM_waterMassTransformation_gridded_temperature>
+<config_AM_waterMassTransformation_gridded_salinity>.false.</config_AM_waterMassTransformation_gridded_salinity>
+<config_AM_waterMassTransformation_gridded_sigma2>.false.</config_AM_waterMassTransformation_gridded_sigma2>
 
 </namelist_defaults>

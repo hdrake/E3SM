@@ -1,3 +1,3 @@
 # include the water mass transformation output in testing
 sed -i 's/\(compname="mpaso" exclude_testing="true"\)/compname="mpaso"/' env_archive.xml
-sed -i '/\(compname="mpaso"\)/,/<hist_file_extension>/ s/<hist_file_extension>hist/<hist_file_extension>hist.am.waterMassTransformation\\..*\\.nc$/' env_archive.xml
+sed -i '/\(compname="mpaso"\)/,/<hist_file_extension>/ s/<hist_file_extension>hist/<hist_file_extension>hist.am.waterMassTransformation.*\\.nc$/' env_archive.xml

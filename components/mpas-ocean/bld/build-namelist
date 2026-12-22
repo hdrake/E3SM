@@ -1953,6 +1953,9 @@ add_default($nl, 'config_AM_waterMassTransformation_nSigma2Bins');
 add_default($nl, 'config_AM_waterMassTransformation_minSigma2');
 add_default($nl, 'config_AM_waterMassTransformation_maxSigma2');
 add_default($nl, 'config_AM_waterMassTransformation_edges_file_Sigma2');
+add_default($nl, 'config_AM_waterMassTransformation_gridded_temperature');
+add_default($nl, 'config_AM_waterMassTransformation_gridded_salinity');
+add_default($nl, 'config_AM_waterMassTransformation_gridded_sigma2');
 
 #-----------------------------------------------------------------------------------------------
 # *** Write output namelist file (mpaso_in) and input dataset list (mpaso.input_data_list) ***

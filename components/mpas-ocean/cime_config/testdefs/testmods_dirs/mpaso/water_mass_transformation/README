@@ -1,7 +1,7 @@
 This testdef turns on the water mass transformation analysis member
 (config_AM_waterMassTransformation_enable = .true.) with the active tracer
-budgets it needs, and coarse bins, and includes its output in the test
-comparisons.
+budgets it needs, coarse bins and the gridded (per-cell and per-edge)
+output, and includes both output files in the test comparisons.
 
 The member writes monthly means (buildnml), so a test must run past the end
 of a month, with the restart inside it, to compare any of its output, e.g.
@@ -9,5 +9,6 @@ of a month, with the restart inside it, to compare any of its output, e.g.
     SMS_D_Ld32.T62_oQU240.GMPAS-NYF.<machine>.mpaso-water_mass_transformation
 A 5-day test writes no output of this member.
 
-Its output is not reproducible across PE layouts or thread counts (plain MPI
-and OpenMP sums), so do not use it with PEM or PET.
+Its global output is not reproducible across PE layouts or thread counts
+(plain MPI and OpenMP sums), so do not use it with PEM or PET.  The gridded
+output alone is (each cell and edge is summed on its own).

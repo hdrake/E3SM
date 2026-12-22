@@ -9,3 +9,6 @@
  config_AM_waterMassTransformation_nSigma2Bins = 40
  config_AM_waterMassTransformation_minSigma2 = 30.0
  config_AM_waterMassTransformation_maxSigma2 = 38.0
+ config_AM_waterMassTransformation_gridded_temperature = .true.
+ config_AM_waterMassTransformation_gridded_salinity = .true.
+ config_AM_waterMassTransformation_gridded_sigma2 = .true.

@@ -169,8 +169,12 @@ contains
       character (len=StrKIND) :: configName, packageName
       logical, pointer :: config_AM_enable
       logical, pointer :: AMPackageActive
+      logical, pointer :: config_AM_gridded, config_AM_class
+      character (len=11), dimension(3), parameter :: &
+         wmtClass = (/ 'temperature', 'salinity   ', 'sigma2     ' /), &
+         wmtPackage = (/ 'Temperature', 'Salinity   ', 'Sigma2     ' /)
       type (mpas_pool_iterator_type) :: poolItr
-      integer :: nameLength
+      integer :: nameLength, i
 
       err = 0
 
@@ -227,6 +231,22 @@ contains
             AMPackageActive = .true.
          end if
       end do
+
+      ! the gridded fields of waterMassTransformation are large: only when asked
+      call mpas_pool_get_config(configPool, 'config_AM_waterMassTransformation_enable', config_AM_enable)
+      if (config_AM_enable) then
+         do i = 1, 3
+            configName = 'config_AM_waterMassTransformation_gridded_' // trim(wmtClass(i))
+            call mpas_pool_get_config(configPool, configName, config_AM_gridded)
+            configName = 'config_AM_waterMassTransformation_' // trim(wmtClass(i))
+            call mpas_pool_get_config(configPool, configName, config_AM_class)
+            if (config_AM_gridded .and. config_AM_class) then
+               packageName = 'waterMassTransformationGridded' // trim(wmtPackage(i)) // 'AMPKGActive'
+               call mpas_pool_get_package(packagePool, packageName, AMPackageActive)
+               AMPackageActive = .true.
+            end if
+         end do
+      end if
 
    end subroutine ocn_analysis_setup_packages!}}}
 

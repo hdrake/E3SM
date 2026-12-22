@@ -77,15 +77,15 @@
 			description="If true, compute the budget in classes of potential density referenced to 2000 dbar."
 			possible_values=".true. or .false."
 		/>
-		<nml_option name="config_AM_waterMassTransformation_nTemperatureBins" type="integer" default_value="152"
+		<nml_option name="config_AM_waterMassTransformation_nTemperatureBins" type="integer" default_value="72"
 			description="Number of Temperature bins. One open-ended bin is added at each end."
 			possible_values="Any positive integer"
 		/>
-		<nml_option name="config_AM_waterMassTransformation_minTemperature" type="real" default_value="-3.0" units="C"
+		<nml_option name="config_AM_waterMassTransformation_minTemperature" type="real" default_value="-2.0" units="C"
 			description="Lower edge of the first Temperature bin."
 			possible_values="any real number smaller than config_AM_waterMassTransformation_maxTemperature"
 		/>
-		<nml_option name="config_AM_waterMassTransformation_maxTemperature" type="real" default_value="35.0" units="C"
+		<nml_option name="config_AM_waterMassTransformation_maxTemperature" type="real" default_value="34.0" units="C"
 			description="Upper edge of the last Temperature bin."
 			possible_values="any real number greater than config_AM_waterMassTransformation_minTemperature"
 		/>
@@ -93,15 +93,15 @@
 			description="Text file with the nTemperatureBins+1 Temperature bin edges, increasing, separated by spaces or new lines. If given, minTemperature and maxTemperature are ignored."
 			possible_values="'none' or path to a file"
 		/>
-		<nml_option name="config_AM_waterMassTransformation_nSalinityBins" type="integer" default_value="210"
+		<nml_option name="config_AM_waterMassTransformation_nSalinityBins" type="integer" default_value="80"
 			description="Number of Salinity bins. One open-ended bin is added at each end."
 			possible_values="Any positive integer"
 		/>
-		<nml_option name="config_AM_waterMassTransformation_minSalinity" type="real" default_value="0.0" units="1.e-3"
+		<nml_option name="config_AM_waterMassTransformation_minSalinity" type="real" default_value="30.0" units="1.e-3"
 			description="Lower edge of the first Salinity bin."
 			possible_values="any real number smaller than config_AM_waterMassTransformation_maxSalinity"
 		/>
-		<nml_option name="config_AM_waterMassTransformation_maxSalinity" type="real" default_value="42.0" units="1.e-3"
+		<nml_option name="config_AM_waterMassTransformation_maxSalinity" type="real" default_value="38.0" units="1.e-3"
 			description="Upper edge of the last Salinity bin."
 			possible_values="any real number greater than config_AM_waterMassTransformation_minSalinity"
 		/>
@@ -109,15 +109,15 @@
 			description="Text file with the nSalinityBins+1 Salinity bin edges, increasing, separated by spaces or new lines. If given, minSalinity and maxSalinity are ignored."
 			possible_values="'none' or path to a file"
 		/>
-		<nml_option name="config_AM_waterMassTransformation_nSigma2Bins" type="integer" default_value="200"
+		<nml_option name="config_AM_waterMassTransformation_nSigma2Bins" type="integer" default_value="70"
 			description="Number of Sigma2 bins. One open-ended bin is added at each end."
 			possible_values="Any positive integer"
 		/>
-		<nml_option name="config_AM_waterMassTransformation_minSigma2" type="real" default_value="0.0" units="kg m^-3"
+		<nml_option name="config_AM_waterMassTransformation_minSigma2" type="real" default_value="30.0" units="kg m^-3"
 			description="Lower edge of the first Sigma2 bin."
 			possible_values="any real number smaller than config_AM_waterMassTransformation_maxSigma2"
 		/>
-		<nml_option name="config_AM_waterMassTransformation_maxSigma2" type="real" default_value="40.0" units="kg m^-3"
+		<nml_option name="config_AM_waterMassTransformation_maxSigma2" type="real" default_value="37.7" units="kg m^-3"
 			description="Upper edge of the last Sigma2 bin."
 			possible_values="any real number greater than config_AM_waterMassTransformation_minSigma2"
 		/>

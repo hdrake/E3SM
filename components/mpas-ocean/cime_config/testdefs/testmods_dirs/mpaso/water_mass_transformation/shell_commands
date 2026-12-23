@@ -1,3 +1,8 @@
-# include the water mass transformation output in testing
-sed -i 's/\(compname="mpaso" exclude_testing="true"\)/compname="mpaso"/' env_archive.xml
-sed -i '/\(compname="mpaso"\)/,/<hist_file_extension>/ s/<hist_file_extension>hist/<hist_file_extension>hist.am.waterMassTransformation.*\\.nc$/' env_archive.xml
+# Include the water mass transformation output in testing.  Only the latest file
+# of each "extension" is compared; the ext_regex makes the part of the name up to
+# the date the extension, so that the global and the gridded file both count.
+sed -i '/compname="mpaso"/ s/ exclude_testing="true"//' env_archive.xml
+sed -i '/compname="mpaso"/,/<hist_file_extension>/ s/^\( *\)<hist_file_extension>hist<.*/\1<hist_file_extension>hist.am.waterMassTransformation.*\\.nc$<\/hist_file_extension>\n\1<hist_file_ext_regex>hist\\.am\\.\\w+<\/hist_file_ext_regex>/' env_archive.xml
+# the sample files of the archiving check must match the pattern above
+sed -i 's/casename.mpaso.hist.am.globalStats.1976-01-01.nc/casename.mpaso.hist.am.waterMassTransformation.1976-01-01.nc/' env_archive.xml
+sed -i 's/casename.mpaso.hist.am.highFrequencyOutput.1976-01-01_00.00.00.nc/casename.mpaso.hist.am.waterMassTransformationGridded.1976-01-01.nc/' env_archive.xml

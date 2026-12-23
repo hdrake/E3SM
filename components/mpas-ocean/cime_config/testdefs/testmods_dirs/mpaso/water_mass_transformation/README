@@ -12,3 +12,7 @@ A 5-day test writes no output of this member.
 Its global output is not reproducible across PE layouts or thread counts
 (plain MPI and OpenMP sums), so do not use it with PEM or PET.  The gridded
 output alone is (each cell and edge is summed on its own).
+
+MEMLEAK can fail in these tests without a leak: peak memory steps up at the
+first monthly write and at the first restart write (by more than the default
+tolerance of 10%), and then stays level.

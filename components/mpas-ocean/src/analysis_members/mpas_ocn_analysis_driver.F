@@ -55,6 +55,7 @@ module ocn_analysis_driver
    use ocn_sediment_transport
    use ocn_harmonic_analysis
    use ocn_conservation_check
+   use ocn_water_mass_transformation
 !   use ocn_TEM_PLATE
 
    implicit none
@@ -168,8 +169,12 @@ contains
       character (len=StrKIND) :: configName, packageName
       logical, pointer :: config_AM_enable
       logical, pointer :: AMPackageActive
+      logical, pointer :: config_AM_gridded, config_AM_class
+      character (len=11), dimension(3), parameter :: &
+         wmtClass = (/ 'temperature', 'salinity   ', 'sigma2     ' /), &
+         wmtPackage = (/ 'Temperature', 'Salinity   ', 'Sigma2     ' /)
       type (mpas_pool_iterator_type) :: poolItr
-      integer :: nameLength
+      integer :: nameLength, i
 
       err = 0
 
@@ -208,6 +213,7 @@ contains
       call mpas_pool_add_config(analysisMemberList, 'sedimentTransport', 1)
       call mpas_pool_add_config(analysisMemberList, 'harmonicAnalysis', 1)
       call mpas_pool_add_config(analysisMemberList, 'conservationCheck', 1)
+      call mpas_pool_add_config(analysisMemberList, 'waterMassTransformation', 1)
 !     call mpas_pool_add_config(analysisMemberList, 'temPlate', 1)
 
       ! DON'T EDIT BELOW HERE
@@ -225,6 +231,22 @@ contains
             AMPackageActive = .true.
          end if
       end do
+
+      ! the gridded fields of waterMassTransformation are large: only when asked
+      call mpas_pool_get_config(configPool, 'config_AM_waterMassTransformation_enable', config_AM_enable)
+      if (config_AM_enable) then
+         do i = 1, 3
+            configName = 'config_AM_waterMassTransformation_gridded_' // trim(wmtClass(i))
+            call mpas_pool_get_config(configPool, configName, config_AM_gridded)
+            configName = 'config_AM_waterMassTransformation_' // trim(wmtClass(i))
+            call mpas_pool_get_config(configPool, configName, config_AM_class)
+            if (config_AM_gridded .and. config_AM_class) then
+               packageName = 'waterMassTransformationGridded' // trim(wmtPackage(i)) // 'AMPKGActive'
+               call mpas_pool_get_package(packagePool, packageName, AMPackageActive)
+               AMPackageActive = .true.
+            end if
+         end do
+      end if
 
    end subroutine ocn_analysis_setup_packages!}}}
 
@@ -1251,6 +1273,8 @@ contains
         call ocn_init_harmonic_analysis(domain, err_tmp)
       else if ( analysisMemberName(1:nameLength) == 'conservationCheck' ) then
          call ocn_init_conservation_check(domain, err_tmp)
+      else if ( analysisMemberName(1:nameLength) == 'waterMassTransformation' ) then
+         call ocn_init_water_mass_transformation(domain, err_tmp)
 !     else if ( analysisMemberName(1:nameLength) == 'temPlate' ) then
 !        call ocn_init_TEM_PLATE(domain, err_tmp)
       ! rpn is third to last
@@ -1309,6 +1333,8 @@ contains
 
       if ( analysisMemberName(1:nameLength) == 'conservationCheck' ) then
          call ocn_precompute_conservation_check(domain, timeLevel, err_tmp)
+      else if ( analysisMemberName(1:nameLength) == 'waterMassTransformation' ) then
+         call ocn_precompute_water_mass_transformation(domain, timeLevel, err_tmp)
       end if
 
       iErr = ior(iErr, err_tmp)
@@ -1386,6 +1412,8 @@ contains
          call ocn_compute_harmonic_analysis(domain, timeLevel, err_tmp)
       else if ( analysisMemberName(1:nameLength) == 'conservationCheck' ) then
          call ocn_compute_conservation_check(domain, timeLevel, err_tmp)
+      else if ( analysisMemberName(1:nameLength) == 'waterMassTransformation' ) then
+         call ocn_compute_water_mass_transformation(domain, timeLevel, err_tmp)
 !     else if ( analysisMemberName(1:nameLength) == 'temPlate' ) then
 !        call ocn_compute_TEM_PLATE(domain, timeLevel, err_tmp)
       ! rpn is third to last
@@ -1495,6 +1523,8 @@ contains
         call ocn_restart_harmonic_analysis(domain, err_tmp)
       else if ( analysisMemberName(1:nameLength) == 'conservationCheck' ) then
          call ocn_restart_conservation_check(domain, err_tmp)
+      else if ( analysisMemberName(1:nameLength) == 'waterMassTransformation' ) then
+         call ocn_restart_water_mass_transformation(domain, err_tmp)
 !     else if ( analysisMemberName(1:nameLength) == 'temPlate' ) then
 !        call ocn_restart_TEM_PLATE(domain, err_tmp)
       ! rpn is third to last
@@ -1598,6 +1628,8 @@ contains
          call ocn_finalize_harmonic_analysis(domain, err_tmp)
       else if ( analysisMemberName(1:nameLength) == 'conservationCheck' ) then
          call ocn_finalize_conservation_check(domain, err_tmp)
+      else if ( analysisMemberName(1:nameLength) == 'waterMassTransformation' ) then
+         call ocn_finalize_water_mass_transformation(domain, err_tmp)
 !     else if ( analysisMemberName(1:nameLength) == 'temPlate' ) then
 !        call ocn_finalize_TEM_PLATE(domain, err_tmp)
       ! rpn is third to last

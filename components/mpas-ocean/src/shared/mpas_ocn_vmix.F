@@ -1768,7 +1768,10 @@ contains
 
 #ifdef MPAS_OPENACC
                   !$acc update host(activeTracerVertMixTendency)
+                  !$acc update host(tracersGroup, layerThickness, k33, RediKappa)
 #endif
+                  ! the part of it that is isopycnal (Redi) mixing
+                  call ocn_tracer_vmix_redi_tend(layerThickness, tracersGroup, activeTracerVertMixRediTendency)
                endif
             endif
 

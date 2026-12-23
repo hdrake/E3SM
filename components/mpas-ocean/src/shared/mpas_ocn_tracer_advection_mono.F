@@ -567,6 +567,7 @@ module ocn_tracer_advection_mono
 #ifdef MPAS_OPENACC
            !$acc parallel loop private(k) &
            !$acc    present(activeTracerHorizontalAdvectionEdgeFlux, &
+           !$acc            activeTracerHorizontalAdvectionEdgeTransport, &
            !$acc            minLevelEdgeBot, maxLevelEdgeTop, &
            !$acc            lowOrderFlx, highOrderFlx, dvEdge)
 #else
@@ -579,6 +580,9 @@ module ocn_tracer_advection_mono
               ! divided by h at the end of the time step.
               activeTracerHorizontalAdvectionEdgeFlux(iTracer,k,iEdge) = &
                  (lowOrderFlx(k,iEdge) + highOrderFlx(k,iEdge))/dvEdge(iEdge)
+              ! and a copy that is not divided by thickness later
+              activeTracerHorizontalAdvectionEdgeTransport(iTracer,k,iEdge) = &
+                 activeTracerHorizontalAdvectionEdgeFlux(iTracer,k,iEdge)
            enddo
            enddo
 #ifndef MPAS_OPENACC

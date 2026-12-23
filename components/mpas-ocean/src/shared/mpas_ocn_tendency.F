@@ -144,7 +144,7 @@ contains
 
       integer ::   &
          err,      &! internal error flag
-         k, iCell   ! loop iterators for vertical, cell loops
+         k, iCell, iEdge ! loop iterators for vertical, cell, edge loops
 
       ! End preamble
       !-------------
@@ -239,6 +239,27 @@ contains
       !
       call ocn_thick_hadv_tend(normalTransportVelocity, &
                                layerThickEdgeFlux, tendThick, err)
+
+      ! For budgets: keep the edge thickness flux of this tendency.  The last
+      ! call in a step is the flux that updated layerThickness.
+      if (config_compute_active_tracer_budgets) then
+#ifdef MPAS_OPENACC
+         !$acc update host(normalTransportVelocity, layerThickEdgeFlux)
+#endif
+         !$omp parallel
+         !$omp do schedule(runtime) private(k)
+         do iEdge = 1, nEdgesAll
+            do k = 1, nVertLevels
+               layerThicknessHorizontalFlux(k,iEdge) = 0.0_RKIND
+            end do
+            do k = minLevelEdgeBot(iEdge), maxLevelEdgeTop(iEdge)
+               layerThicknessHorizontalFlux(k,iEdge) = &
+                  normalTransportVelocity(k,iEdge)*layerThickEdgeFlux(k,iEdge)
+            end do
+         end do
+         !$omp end do
+         !$omp end parallel
+      end if
 
       ! Compute vertical advection term -d/dz(hw)
       call ocn_thick_vadv_tend(vertAleTransportTop, &
@@ -1260,6 +1281,7 @@ contains
          deallocate(skipTracer)
 
          !$acc update host (activeTracerHorizontalAdvectionEdgeFlux, &
+         !$acc              activeTracerHorizontalAdvectionEdgeTransport, &
          !$acc              activeTracerHorizontalAdvectionTendency, &
          !$acc              activeTracerVerticalAdvectionTopFlux, &
          !$acc              activeTracerVerticalAdvectionTendency)

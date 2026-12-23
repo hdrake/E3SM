@@ -1927,6 +1927,36 @@ add_default($nl, 'config_AM_conservationCheck_write_on_startup');
 add_default($nl, 'config_AM_conservationCheck_write_to_logfile');
 add_default($nl, 'config_AM_conservationCheck_restart_stream');
 
+##############################################
+# Namelist group: AM_waterMassTransformation #
+##############################################
+
+add_default($nl, 'config_AM_waterMassTransformation_enable');
+add_default($nl, 'config_AM_waterMassTransformation_compute_interval');
+add_default($nl, 'config_AM_waterMassTransformation_output_stream');
+add_default($nl, 'config_AM_waterMassTransformation_restart_stream');
+add_default($nl, 'config_AM_waterMassTransformation_compute_on_startup');
+add_default($nl, 'config_AM_waterMassTransformation_write_on_startup');
+add_default($nl, 'config_AM_waterMassTransformation_binning');
+add_default($nl, 'config_AM_waterMassTransformation_temperature');
+add_default($nl, 'config_AM_waterMassTransformation_salinity');
+add_default($nl, 'config_AM_waterMassTransformation_sigma2');
+add_default($nl, 'config_AM_waterMassTransformation_nTemperatureBins');
+add_default($nl, 'config_AM_waterMassTransformation_minTemperature');
+add_default($nl, 'config_AM_waterMassTransformation_maxTemperature');
+add_default($nl, 'config_AM_waterMassTransformation_edges_file_Temperature');
+add_default($nl, 'config_AM_waterMassTransformation_nSalinityBins');
+add_default($nl, 'config_AM_waterMassTransformation_minSalinity');
+add_default($nl, 'config_AM_waterMassTransformation_maxSalinity');
+add_default($nl, 'config_AM_waterMassTransformation_edges_file_Salinity');
+add_default($nl, 'config_AM_waterMassTransformation_nSigma2Bins');
+add_default($nl, 'config_AM_waterMassTransformation_minSigma2');
+add_default($nl, 'config_AM_waterMassTransformation_maxSigma2');
+add_default($nl, 'config_AM_waterMassTransformation_edges_file_Sigma2');
+add_default($nl, 'config_AM_waterMassTransformation_gridded_temperature');
+add_default($nl, 'config_AM_waterMassTransformation_gridded_salinity');
+add_default($nl, 'config_AM_waterMassTransformation_gridded_sigma2');
+
 #-----------------------------------------------------------------------------------------------
 # *** Write output namelist file (mpaso_in) and input dataset list (mpaso.input_data_list) ***
 #-----------------------------------------------------------------------------------------------
@@ -2022,6 +2052,7 @@ my @groups = qw(run_modes
                 am_sedimenttransport
                 am_harmonicanalysis
                 am_conservationcheck
+                am_watermasstransformation
                 );
 
 # Check for variables in the "derived" group, add them to appropriate group

@@ -106,6 +106,7 @@
   <comp_archive_spec compname="mpaso" compclass="ocn" exclude_testing="true">
     <rest_file_extension>rst</rest_file_extension>
     <rest_file_extension>rst.am.timeSeriesStatsMonthly</rest_file_extension>
+    <rest_file_extension>rst.am.waterMassTransformation</rest_file_extension>
     <hist_file_extension>hist</hist_file_extension>
     <rest_history_varname>unset</rest_history_varname>
     <rpointer>

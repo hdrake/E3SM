@@ -3169,6 +3169,17 @@
 				description="salinity advective vertical advective flux through top of cell"
 			/>
 		</var_array>
+		<var_array name="activeTracerHorizontalAdvectionEdgeTransport" type="real" dimensions="nVertLevels nEdges Time" packages="tracerBudget">
+			<var name="temperatureHorizontalAdvectionEdgeTransport" array_group="activeTracerHorAdvEdgeTransportGroup" units="C m^2 s^-1" name_in_code="temperatureHorizontalAdvectionEdgeTransport"
+				description="potential temperature carried through each edge by horizontal advection, per unit edge length (thickness times velocity times tracer; not divided by thickness)"
+			/>
+			<var name="salinityHorizontalAdvectionEdgeTransport" array_group="activeTracerHorAdvEdgeTransportGroup" units="1.e-3 m^2 s^-1" name_in_code="salinityHorizontalAdvectionEdgeTransport"
+				description="salinity carried through each edge by horizontal advection, per unit edge length (thickness times velocity times tracer; not divided by thickness)"
+			/>
+		</var_array>
+		<var name="layerThicknessHorizontalFlux" dimensions="nVertLevels nEdges Time" units="m^2 s^-1" packages="tracerBudget" name_in_code="layerThicknessHorizontalFlux" type="real"
+				 description="layer thickness flux through each edge per unit edge length (normalTransportVelocity times layerThickEdgeFlux) used in the last thickness tendency of the time step; positive from cellsOnEdge(1) to cellsOnEdge(2)"
+		/>
 		<var_array name="activeTracerHorizontalAdvectionEdgeFlux" type="real" dimensions="nVertLevels nEdges Time" packages="tracerBudget">
 			<var name="temperatureHorizontalAdvectionEdgeFlux" array_group="activeTracerHorAdvEdgeFluxGroup" units="C m s^-1" name_in_code="temperatureHorizontalAdvectionEdgeFlux"
 				description="potential temperature advective flux due to horizontal advection through edges"
@@ -3199,6 +3210,14 @@
 			/>
 			<var name="salinityVertMixTendency" array_group="activeTracerVertMixTendGroup" units="1.e-3 s^-1" name_in_code="salinityVertMixTendency"
 				 description="salinity tendency due to vertical mixing"
+			/>
+		</var_array>
+		<var_array name="activeTracerVertMixRediTendency" type="real" dimensions="nVertLevels nCells Time" packages="tracerBudget">
+			<var name="temperatureVertMixRediTendency" array_group="activeTracerVertMixRediTendGroup" units="C s^-1" name_in_code="temperatureVertMixRediTendency"
+				 description="part of the potential temperature tendency due to vertical mixing that comes from the vertical (K33) term of Redi isopycnal mixing"
+			/>
+			<var name="salinityVertMixRediTendency" array_group="activeTracerVertMixRediTendGroup" units="1.e-3 s^-1" name_in_code="salinityVertMixRediTendency"
+				 description="part of the salinity tendency due to vertical mixing that comes from the vertical (K33) term of Redi isopycnal mixing"
 			/>
 		</var_array>
 		<var_array name="tracersSurfaceValue" type="real" dimensions="nCells Time">

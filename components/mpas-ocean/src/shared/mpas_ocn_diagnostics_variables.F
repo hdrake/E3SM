@@ -166,6 +166,8 @@ module ocn_diagnostics_variables
    real (kind=RKIND), dimension(:,:,:), pointer :: activeTracerSurfaceFluxTendency
    real (kind=RKIND), dimension(:,:,:), pointer :: activeTracerNonLocalTendency
    real (kind=RKIND), dimension(:,:,:), pointer :: activeTracerHorMixTendency
+   real (kind=RKIND), dimension(:,:), pointer :: layerThicknessHorizontalFlux
+   real (kind=RKIND), dimension(:,:,:), pointer :: activeTracerHorizontalAdvectionEdgeTransport
    real (kind=RKIND), dimension(:,:), pointer :: temperatureShortWaveTendency
    real (kind=RKIND), dimension(:), pointer :: RediKappa
 
@@ -175,7 +177,8 @@ module ocn_diagnostics_variables
       activeTracerVerticalAdvectionTendency,   &
       activeTracerHorizontalAdvectionEdgeFlux, &
       activeTracerVerticalAdvectionTopFlux,    &
-      activeTracerVertMixTendency
+      activeTracerVertMixTendency,             &
+      activeTracerVertMixRediTendency
 
    real (kind=RKIND), pointer :: daysSinceStartOfSim
    real (kind=RKIND), pointer :: Time
@@ -348,6 +351,12 @@ contains
                   'activeTracerHorizontalAdvectionEdgeFlux', &
                    activeTracerHorizontalAdvectionEdgeFlux)
          call mpas_pool_get_array(diagnosticsPool, &
+                  'layerThicknessHorizontalFlux', &
+                   layerThicknessHorizontalFlux)
+         call mpas_pool_get_array(diagnosticsPool, &
+                  'activeTracerHorizontalAdvectionEdgeTransport', &
+                   activeTracerHorizontalAdvectionEdgeTransport)
+         call mpas_pool_get_array(diagnosticsPool, &
                   'activeTracerHorizontalAdvectionTendency', &
                    activeTracerHorizontalAdvectionTendency)
          call mpas_pool_get_array(diagnosticsPool, &
@@ -356,6 +365,9 @@ contains
          call mpas_pool_get_array(diagnosticsPool, &
                   'activeTracerVertMixTendency', &
                    activeTracerVertMixTendency)
+         call mpas_pool_get_array(diagnosticsPool, &
+                  'activeTracerVertMixRediTendency', &
+                   activeTracerVertMixRediTendency)
       end if
 
       if ( config_use_activeTracers_surface_restoring ) then
@@ -925,7 +937,8 @@ contains
          !$acc                   activeTracerVerticalAdvectionTopFlux,    &
          !$acc                   activeTracerVerticalAdvectionTendency,   &
          !$acc                   activeTracerHorizontalAdvectionTendency, &
-         !$acc                   activeTracerHorizontalAdvectionEdgeFlux  &
+         !$acc                   activeTracerHorizontalAdvectionEdgeFlux, &
+         !$acc                   activeTracerHorizontalAdvectionEdgeTransport &
          !$acc                   )
       end if
       if ( config_use_activeTracers_surface_restoring ) then
@@ -1191,7 +1204,8 @@ contains
          !$acc                   activeTracerVerticalAdvectionTopFlux,    &
          !$acc                   activeTracerVerticalAdvectionTendency,   &
          !$acc                   activeTracerHorizontalAdvectionTendency, &
-         !$acc                   activeTracerHorizontalAdvectionEdgeFlux  &
+         !$acc                   activeTracerHorizontalAdvectionEdgeFlux, &
+         !$acc                   activeTracerHorizontalAdvectionEdgeTransport &
          !$acc                   )
       end if
       if ( config_use_activeTracers_surface_restoring ) then
@@ -1393,8 +1407,10 @@ contains
          nullify(gradDensityEddy)
       end if
       if ( config_compute_active_tracer_budgets ) then
+         nullify(layerThicknessHorizontalFlux, activeTracerHorizontalAdvectionEdgeTransport)
          nullify(activeTracerHorMixTendency,              &
                  activeTracerVertMixTendency,             &
+                 activeTracerVertMixRediTendency,         &
                  temperatureShortWaveTendency,            &
                  activeTracerNonLocalTendency,            &
                  activeTracerSurfaceFluxTendency,         &

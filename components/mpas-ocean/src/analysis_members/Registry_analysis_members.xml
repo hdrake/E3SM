@@ -35,3 +35,4 @@
 #include "Registry_sediment_transport.xml"
 #include "Registry_harmonic_analysis.xml"
 #include "Registry_conservation_check.xml"
+#include "Registry_water_mass_transformation.xml"
